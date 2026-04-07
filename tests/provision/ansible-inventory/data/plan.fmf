@@ -2,6 +2,8 @@ provision:
     how: virtual
 execute:
     script: 'true'
+context:
+    plan-var: foo
 
 # Default layout test - single guest
 /default-layout:
