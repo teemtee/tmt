@@ -15,6 +15,10 @@ description: |
     Ansible groups accordingly. If no layout is provided, a simple
     default basic layout is used.
 
+    .. versionadded:: 1.82
+
+        The plan's context is exposed under the ``tmt.context`` variable.
+
     .. versionadded:: 1.60
 
 example:
