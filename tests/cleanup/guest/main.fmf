@@ -4,5 +4,7 @@ description: |
     check that containers are running, do the cleanup and verify
     that both containers have been stopped and removed.
 
+    Also verify cleanup after one provisioned container becomes unavailable.
+
     Two containers are used to verify that the podman network
     removal collision is correctly handled.

@@ -7,11 +7,29 @@ rlJournalStart
         rlRun "pushd data"
     rlPhaseEnd
 
-    rlPhaseStartTest
+    rlPhaseStartTest "Clean up ready guests"
         rlRun -s "tmt run --id $run/abc --before cleanup"
         rlRun -s "podman ps | grep tmt-abc"
-        rlRun -s "tmt run --last cleanup"
+
+        rlRun -s "tmt run -vvv --last cleanup"
+        rlAssertGrep "container: removed" "$rlRun_LOG"
         rlRun -s "podman ps -a | grep tmt-abc" 1
+    rlPhaseEnd
+
+    rlPhaseStartTest "Clean up a guest that became unavailable"
+        rlRun -s "tmt run --id $run/def --before cleanup"
+        rlRun -s "podman ps | grep tmt-def"
+
+        # Stop a provisioned container so its guest is no longer ready.
+        container=$(podman ps --filter name=tmt-def --format '{{.Names}}' | sort | head -n 1)
+        rlRun "test -n '$container'"
+        rlRun "podman stop '$container'"
+        rlRun -s "podman inspect --format '{{.State.Running}}' '$container'"
+        rlAssertGrep "false" "$rlRun_LOG"
+
+        rlRun -s "tmt run -vvv --last cleanup"
+        rlAssertGrep "container: removed" "$rlRun_LOG"
+        rlRun -s "podman ps -a | grep tmt-def" 1
     rlPhaseEnd
 
     rlPhaseStartCleanup

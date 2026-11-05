@@ -61,7 +61,7 @@ rlJournalStart
             rlDie "Provision method ${PROVISION_HOW} is not supported by the test."
         fi
 
-        rlRun -s "tmt run -i $run --scratch     provision -h "$PROVISION_HOW" $provision_options plan -n /plans/features/core"
+        rlRun -s "tmt run -i $run --scratch --environment container=probe-value     provision -h "$PROVISION_HOW" $provision_options plan -n /plans/features/core"
 
         rlAssertGrep "arch: $arch" $rlRun_LOG
         rlAssertGrep "distro: $distro" $rlRun_LOG
@@ -70,7 +70,7 @@ rlJournalStart
         rlAssertNotGrep "selinux: $selinux" $rlRun_LOG
         rlAssertNotGrep "is superuser: " $rlRun_LOG
 
-        rlRun -s "tmt run -i $run --scratch -vv provision -h "$PROVISION_HOW" $provision_options plan -n /plans/features/core"
+        rlRun -s "tmt run -i $run --scratch --environment container=probe-value -vv provision -h "$PROVISION_HOW" $provision_options plan -n /plans/features/core"
 
         rlAssertGrep "arch: $arch" $rlRun_LOG
         rlAssertGrep "distro: $distro" $rlRun_LOG
@@ -78,10 +78,11 @@ rlJournalStart
         rlAssertGrep "package manager: $package_manager" $rlRun_LOG
         rlAssertGrep "selinux: $selinux" $rlRun_LOG
         rlAssertGrep "is superuser: $is_superuser" $rlRun_LOG
+        rlAssertGrep "is container: yes" $rlRun_LOG
 
         # If provisioning method allows a less privileged user, check that one as well.
         if [ "$bfu_provision_options" != "" ]; then
-            rlRun -s "tmt run -i $run --scratch -vv provision -h "$PROVISION_HOW" $bfu_provision_options plan -n /plans/features/core"
+            rlRun -s "tmt run -i $run --scratch --environment container=probe-value -vv provision -h "$PROVISION_HOW" $bfu_provision_options plan -n /plans/features/core"
 
             rlAssertGrep "arch: $arch" $rlRun_LOG
             rlAssertGrep "distro: $distro" $rlRun_LOG
@@ -89,6 +90,7 @@ rlJournalStart
             rlAssertGrep "package manager: $package_manager" $rlRun_LOG
             rlAssertGrep "selinux: $selinux" $rlRun_LOG
             rlAssertGrep "is superuser: $bfu_is_superuser" $rlRun_LOG
+            rlAssertGrep "is container: yes" $rlRun_LOG
         fi
 
     rlPhaseEnd
