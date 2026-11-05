@@ -1,8 +1,10 @@
 summary: Verify that guests are correctly cleaned up
 description: |
-    Provision two containers, run all steps until the cleanup,
-    check that containers are running, do the cleanup and verify
-    that both containers have been stopped and removed.
+    Provision two containers and verify execute works while guests are ready.
+    Then clean up and verify that both containers have been stopped and removed.
+
+    Also verify execute reports no available guests, and cleanup succeeds,
+    after all provisioned containers become unavailable.
 
     Two containers are used to verify that the podman network
     removal collision is correctly handled.

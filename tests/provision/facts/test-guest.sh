@@ -61,7 +61,7 @@ rlJournalStart
             rlDie "Provision method ${PROVISION_HOW} is not supported by the test."
         fi
 
-        rlRun -s "tmt run -i $run --scratch     provision -h "$PROVISION_HOW" $provision_options plan -n /plans/features/core"
+        rlRun -s "tmt run -i $run --scratch provision -h "$PROVISION_HOW" $provision_options plan -n /plans/features/core"
 
         rlAssertGrep "arch: $arch" $rlRun_LOG
         rlAssertGrep "distro: $distro" $rlRun_LOG
@@ -78,6 +78,9 @@ rlJournalStart
         rlAssertGrep "package manager: $package_manager" $rlRun_LOG
         rlAssertGrep "selinux: $selinux" $rlRun_LOG
         rlAssertGrep "is superuser: $is_superuser" $rlRun_LOG
+        if [ "$PROVISION_HOW" = "container" ]; then
+            rlAssertGrep "is container: yes" $rlRun_LOG
+        fi
 
         # If provisioning method allows a less privileged user, check that one as well.
         if [ "$bfu_provision_options" != "" ]; then
@@ -89,6 +92,7 @@ rlJournalStart
             rlAssertGrep "package manager: $package_manager" $rlRun_LOG
             rlAssertGrep "selinux: $selinux" $rlRun_LOG
             rlAssertGrep "is superuser: $bfu_is_superuser" $rlRun_LOG
+            rlAssertGrep "is container: yes" $rlRun_LOG
         fi
 
     rlPhaseEnd
