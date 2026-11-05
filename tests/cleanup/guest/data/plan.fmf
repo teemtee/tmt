@@ -3,5 +3,8 @@ provision:
     how: container
   - name: two
     how: container
+prepare:
+  how: shell
+  script: echo cleanup-test-prepare-marker
 execute:
     script: /bin/true
