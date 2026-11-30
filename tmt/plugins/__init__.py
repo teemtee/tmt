@@ -2,7 +2,6 @@
 Handle Plugins
 """
 
-import abc
 import functools
 import importlib
 import os
@@ -13,9 +12,21 @@ import textwrap
 from collections.abc import Iterator
 from importlib.metadata import entry_points
 from types import ModuleType
-from typing import Any, Callable, Concatenate, Generic, Optional, ParamSpec, TypeVar, cast
+from typing import (
+    Any,
+    Callable,
+    Concatenate,
+    Generic,
+    Optional,
+    ParamSpec,
+    TypeVar,
+    Union,
+    cast,
+    overload,
+)
 
 import tmt
+import tmt.log
 import tmt.utils
 from tmt.log import Logger
 from tmt.utils import GeneralError, Path
@@ -534,15 +545,13 @@ class ModuleImporter(Generic[ModuleT]):
 # merge it into plugin classes as a trait/base class.
 
 
-class Method(abc.ABC, Generic[RegisterableT]):
+class Method(Generic[RegisterableT]):
     """
     Offers a selectable "method" of functionality - usually via ``how`` key/option.
     """
 
     name: str
     plugin_class: RegisterableT
-
-    order: int
 
     doc: str
     summary: str
@@ -553,7 +562,6 @@ class Method(abc.ABC, Generic[RegisterableT]):
         name: str,
         plugin_class: RegisterableT,
         doc: Optional[str] = None,
-        order: int = 50,
         installation_hint: Optional[str] = None,
     ) -> None:
         """
@@ -563,8 +571,6 @@ class Method(abc.ABC, Generic[RegisterableT]):
             method.
         :param doc: if set, this is the method documentation to display.
             Otherwise, ``plugin_class`` docstring is used.
-        :param order: the default order of this method in the context
-            of its parent object, like step.
         :param installation_hint: if set, it would be included in the
             documentation to help user with the possibly missing
             requirements.
@@ -596,7 +602,6 @@ class Method(abc.ABC, Generic[RegisterableT]):
             if tmt.utils.rest.REST_RENDERING_ALLOWED
             else doc
         )
-        self.order = order
 
         # Parse summary and description from provided doc string
         lines = self.doc.splitlines()
@@ -631,29 +636,62 @@ class Method(abc.ABC, Generic[RegisterableT]):
         return re.sub('\n\n', '\n\n\b\n', usage)
 
 
+MethodT = TypeVar('MethodT', bound=Method[Any])
+
+
+@overload
+def provides_method(
+    name: str,
+    registration_callback: Callable[[str, RegisterableT, MethodT], None],
+    method_class: type[MethodT],
+    doc: Optional[str] = None,
+    installation_hint: Optional[str] = None,
+) -> Callable[[RegisterableT], RegisterableT]:
+    pass
+
+
+@overload
 def provides_method(
     name: str,
     registration_callback: Callable[[str, RegisterableT, Method[RegisterableT]], None],
+    method_class: None,
     doc: Optional[str] = None,
-    order: int = 50,
+    installation_hint: Optional[str] = None,
+) -> Callable[[RegisterableT], RegisterableT]:
+    pass
+
+
+def provides_method(
+    name: str,
+    registration_callback: Union[
+        Callable[[str, RegisterableT, Method[RegisterableT]], None],
+        Callable[[str, RegisterableT, MethodT], None],
+    ],
+    method_class: Optional[type[MethodT]] = None,
+    doc: Optional[str] = None,
     installation_hint: Optional[str] = None,
 ) -> Callable[[RegisterableT], RegisterableT]:
     """
     A plugin class decorator to register plugin's method.
 
     In the following example, developer marks ``SomePlugin`` as providing
-    two discover methods, ``foo`` and ``bar``, with ``bar`` being sorted
-    to later position among methods:
+    two methods, ``foo`` and ``bar``, with ``bar`` being accompanied
+    by a installation-time hint:
 
     .. code-block:: python
 
-       @tmt.steps.provides_method('foo')
-       @tmt.steps.provides_method('bar', order=80)
-       class SomePlugin(tmt.steps.discover.DicoverPlugin):
+       @provides_method('foo')
+       @provides_method('bar', installation_hint='baz')
+       class SomePlugin(tmt.plugins.some.BasePlugin):
          ...
 
     :param name: name of the method, the value one can pass to the
         ``how`` key/option.
+    :param registration_callback: invoked to perform the actual
+        registration. Since the decorator is not aware of plugin
+        registries or any other custom steps needed, this callback
+        is responsible for registering the method. It is invoked with
+        three arguments: method name, decorated class, and the method.
     :param doc: if set, this is the method documentation to display.
         Otherwise, ``plugin_class`` docstring is used.
     :param order: the default order of this method in the context
@@ -664,11 +702,17 @@ def provides_method(
     """
 
     def provides_method(cls: RegisterableT) -> RegisterableT:
-        plugin_method = Method(
-            name, cls, doc=doc, order=order, installation_hint=installation_hint
-        )
+        if method_class is not None:
+            method: Method[Any] = method_class(
+                name, cls, doc=doc, installation_hint=installation_hint
+            )
 
-        registration_callback(name, cls, plugin_method)
+        else:
+            method = Method(name, cls, doc=doc, installation_hint=installation_hint)
+
+        cast(Callable[[str, RegisterableT, Method[RegisterableT]], None], registration_callback)(
+            name, cls, method
+        )
 
         return cls
 
