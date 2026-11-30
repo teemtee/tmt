@@ -63,7 +63,7 @@ rlJournalStart
             rlAssertNotGrep "custom_var:" $rlRun_LOG
 
             # local provision
-            rlRun -s "yq -e '.all.hosts.\"backend-1\"' $inventory_file" 0 "Get container guest"
+            rlRun -s "yq -e '.all.hosts.\"orphan-host\"' $inventory_file" 0 "Get local guest"
             rlAssertGrep "ansible_connection: local" $rlRun_LOG
             rlAssertGrep "ansible_host: localhost" $rlRun_LOG
             rlAssertNotGrep "ansible_port:" $rlRun_LOG
