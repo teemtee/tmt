@@ -2,7 +2,6 @@ import copy
 import shutil
 from typing import Any, Callable, Optional, Self, TypeVar, cast
 
-import click
 import fmf
 
 import tmt
@@ -330,7 +329,7 @@ class DiscoverShell(tmt.steps.discover.DiscoverPlugin[DiscoverShellData]):
         super().show([])
 
         if self.data.tests:
-            click.echo(tmt.utils.format('tests', [test.name for test in self.data.tests]))
+            self.print(tmt.utils.format('tests', [test.name for test in self.data.tests]))
 
     def checkout_ref(self) -> None:
         super().checkout_ref()

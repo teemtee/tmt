@@ -65,7 +65,7 @@ import urllib3
 import urllib3._collections
 import urllib3.exceptions
 import urllib3.util.retry
-from click import echo, wrap_text
+from click import wrap_text
 from ruamel.yaml import YAML
 from ruamel.yaml.parser import ParserError
 from ruamel.yaml.representer import Representer
@@ -3549,6 +3549,7 @@ def duration_to_seconds(duration: str, injected_default: Optional[str] = None) -
 @overload
 def verdict(
     decision: bool,
+    logger: tmt.log.Logger,
     comment: Optional[str] = None,
     good: str = 'pass',
     bad: str = 'fail',
@@ -3561,6 +3562,7 @@ def verdict(
 @overload
 def verdict(
     decision: None,
+    logger: tmt.log.Logger,
     comment: Optional[str] = None,
     good: str = 'pass',
     bad: str = 'fail',
@@ -3572,6 +3574,7 @@ def verdict(
 
 def verdict(
     decision: Optional[bool],
+    logger: tmt.log.Logger,
     comment: Optional[str] = None,
     good: str = 'pass',
     bad: str = 'fail',
@@ -3588,7 +3591,7 @@ def verdict(
         None .... problem (yellow)
 
     Anything else raises an exception. Additional arguments
-    are passed to the `echo` function. Returns back the decision.
+    are passed to ``logger.print()``. Returns back the decision.
     """
 
     if decision is False:
@@ -3601,7 +3604,7 @@ def verdict(
         raise GeneralError("Invalid decision value, must be 'True', 'False' or 'None'.")
     if comment:
         text = text + ' ' + comment
-    echo(text, **kwargs)
+    logger.print(text, **kwargs)
     return decision
 
 
@@ -4202,7 +4205,7 @@ def create_directory(
     if quiet:
         return
 
-    echo(message)
+    logger.print(message)
 
 
 def create_file(
@@ -4280,7 +4283,7 @@ def create_file(
     if quiet:
         return
 
-    echo(message)
+    logger.print(message)
 
 
 @functools.cache

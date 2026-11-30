@@ -1,8 +1,6 @@
 import os
 from typing import TYPE_CHECKING, Optional, cast
 
-import click
-
 import tmt.hardware
 import tmt.log
 import tmt.steps
@@ -443,7 +441,7 @@ class ProvisionBootc(tmt.steps.provision.ProvisionPlugin[BootcData]):
 
         if data.build_disk_image_only:
             self.info("The disk image is converted and saved")
-            click.echo(tmt.log.indent(data.image, level=2))
+            self.print(tmt.log.indent(data.image, level=2))
             return
 
         data.containerimage = containerimage

@@ -491,6 +491,7 @@ builtins-ignorelist = ["help", "format", "input", "filter", "copyright", "max"]
 "click.style".msg = "Use tmt.log.style instead."
 "annotationlib".msg = "Use tmt._compat.annotationlib instead"
 "importlib.readers.MultiplexedPath".msg = "Use tmt._compat.importlib.readers.MultiplexedPath instead."
+"click.echo".msg = "Use tmt.log.Logger.print() instead."
 
 [tool.ruff.lint.flake8-type-checking]
 runtime-evaluated-base-classes = ["tmt.config.models.BaseConfig"]

@@ -204,6 +204,7 @@ class BeakerLib(Library):
             path=local_library_path / 'main.fmf',
             data=tmt.utils.get_full_metadata(library_path, self.name),
             quiet=True,
+            logger=self._logger,
         )
 
     @abc.abstractmethod
