@@ -1810,6 +1810,14 @@ class StepWithQueue(Step, Generic[StepDataT, PluginReturnValueT]):
                 )
 
 
+class StepMethod(Method[tmt.plugins.RegisterableT]):
+    """
+    Offers a selectable "method" of functionality - usually via ``how`` key/option.
+    """
+
+    order: int = 50
+
+
 def provides_method(
     name: str,
     doc: Optional[str] = None,
@@ -1819,8 +1827,10 @@ def provides_method(
     def registration_callback(
         name: str,
         plugin_class: PluginClass,
-        method: Method[PluginClass],
+        method: StepMethod[PluginClass],
     ) -> None:
+        method.order = order
+
         # FIXME: make sure cls.__bases__[0] is really BasePlugin class
         # TODO: BasePlugin[Any]: it's tempting to use StepDataT, but I was
         # unable to introduce the type var into annotations. Apparently, `cls`
@@ -1838,7 +1848,11 @@ def provides_method(
             register_hint(f'{base_class._step_class.__name__.lower()}/{name}', installation_hint)
 
     return _orig_provides_method(
-        name, registration_callback, doc=doc, order=order, installation_hint=installation_hint
+        name,
+        registration_callback,
+        method_class=StepMethod,
+        doc=doc,
+        installation_hint=installation_hint,
     )
 
 
@@ -1869,7 +1883,7 @@ class BasePlugin(
 
     # Deprecated, use @provides_method(...) instead. left for backward
     # compatibility with out-of-tree plugins.
-    _methods: list[Method[type[Self]]] = []
+    _methods: list[StepMethod[type[Self]]] = []
 
     # Default implementation for all steps is shell
     # except for provision (virtual) and report (display)
@@ -1882,7 +1896,7 @@ class BasePlugin(
     # attribute. This guarantees steps would not share a registry instance while
     # the declaration below make the name and type visible across all
     # subclasses.
-    _supported_methods: 'tmt.plugins.PluginRegistry[Method[type[Self]]]'
+    _supported_methods: 'tmt.plugins.PluginRegistry[StepMethod[type[Self]]]'
 
     #: A sequence of :py:func:`click.option`-like decorators that should
     #: be added to the step base command created by :py:meth:`base_command`.
@@ -2039,7 +2053,7 @@ class BasePlugin(
             cls.methods(),
             step_name,
             cls._step_class.usage(
-                method_overview=f'Supported methods ({cls.how} by default):\n\n\b'
+                method_overview=f'Supported methods ({cls.how} by default):\n\n\b\n'
                 + '\n'.join(method.describe for method in cls.methods())
             ),
             cls._base_command_options,
@@ -2050,7 +2064,7 @@ class BasePlugin(
         return add_options_to_command(command, cls.options())
 
     @classmethod
-    def methods(cls) -> list[Method[type[Self]]]:
+    def methods(cls) -> list[StepMethod[type[Self]]]:
         """
         Return all supported methods ordered by priority
         """
@@ -2058,7 +2072,7 @@ class BasePlugin(
         return sorted(cls._supported_methods.iter_plugins(), key=lambda method: method.order)
 
     @classmethod
-    def allowed_methods(cls, step: Step) -> list[Method[type[Self]]]:
+    def allowed_methods(cls, step: Step) -> list[StepMethod[type[Self]]]:
         """
         Return all allowed methods
         """
@@ -3009,7 +3023,7 @@ class Reboot(Action):
     @classmethod
     def command(
         cls,
-        method_class: Optional[Method[Any]] = None,
+        method_class: Optional[StepMethod[Any]] = None,
         usage: Optional[str] = None,
     ) -> click.Command:
         """
@@ -3146,7 +3160,7 @@ class Login(Action):
     @classmethod
     def command(
         cls,
-        method_class: Optional[Method[Any]] = None,
+        method_class: Optional[StepMethod[Any]] = None,
         usage: Optional[str] = None,
     ) -> click.Command:
         """

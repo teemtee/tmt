@@ -728,6 +728,10 @@ def create_method_dispatcher_class(
 
     :param method_map: a mapping between a value of the ``--how`` option,
         and a command it maps to.
+    :param likely_subcommands: if set, unknown command line arguments
+        would be checked against items of this collection. When found
+        in the collection, the dispatcher would stop looking for matching
+        method, assuming new subcommand begins on the command line.
     :returns: command class that can invoke command based on the value
         of the ``--how`` option.
     """
@@ -735,9 +739,6 @@ def create_method_dispatcher_class(
     if likely_subcommands:
 
         def is_likely_subcommand(arg: str) -> bool:
-            if not likely_subcommands:
-                return False
-
             return any(subcommand.startswith(arg) for subcommand in likely_subcommands)
 
     else:
@@ -882,6 +883,8 @@ def create_method_dispatcher_class(
     return HowableCommand
 
 
+# TODO: this could become a method of a custom `click.Command` class.
+# See https://github.com/teemtee/tmt/issues/5380.
 def _create_base_command(
     name: str,
     owner: str,
@@ -897,7 +900,8 @@ def _create_base_command(
     :param name: name of the command.
     :param owner: label of the "owner" of the command - a step,
         individual plugin, etc. Used for nicer help messages.
-    :param usage: the text to print out as command's "help text".
+    :param usage: the text to print out as command's "usage text", i.e.
+        before listing options and their help.
     :param methods: methods to allow as ``--how`` values.
     :param options: options to attach to the created command.
     :param command_class: if set, use this class instead of the default
@@ -924,6 +928,9 @@ def _create_base_command(
         # matching values on the list*. For example, `virtual` is
         # absolutely acceptable as long as some `virtual.*` plugin
         # is available.
+        #
+        # TODO: see https://github.com/teemtee/tmt/issues/4575 for removal
+        # of this feature.
         metavar='|'.join(sorted(method.name for method in methods)),
         help=f'Use specified method for {owner}.',
     )(command)
@@ -938,31 +945,48 @@ def _create_base_command(
 
 
 def create_method_dispatcher_command(
-    methods: list[Method[Any]],
+    methods: Sequence[Method[Any]],
     owner: str,
     dispatcher_usage: str,
     base_options: Optional[Sequence[ClickOptionDecoratorType]] = None,
     likely_subcommands: Optional[Sequence[str]] = None,
     on_invoke: Optional[OnInvokeCallback] = None,
 ) -> click.Command:
+    """
+    Create a "dispatcher" command that invokes others based on ``--how`` option.
+
+    A dispatcher command will inspect its ``-how`` option, and then
+    it will try to find the "implementation method" selected by the
+    option, which would be then invoked to handle the follow-up work.
+
+    :param methods: methods the command can pick from.
+    :param owner: label of the "owner" of the command - a step,
+        individual plugin, etc. Used for nicer help messages, and as
+        a name of the created command.
+    :param dispatcher_usage: the text to print out as command's "usage
+        text", i.e. before listing options and their help.
+    :param likely_subcommands: if set, unknown command line arguments
+        would be checked against items of this collection. When found
+        in the collection, the dispatcher would stop looking for matching
+        method, assuming new subcommand begins on the command line.
+    :param on_invoke: if set, call this callable when command gets
+        invoked.
+    """
+
     base_options = base_options or []
     likely_subcommands = likely_subcommands or ()
 
     # Build one command for each of the methods.
     method_map: dict[str, click.Command] = {}
-    method_offerings: list[str] = []
 
     for method in methods:
-        # Include the plugin in our "available methods" list
-        method_offerings.append(method.describe)
-
         # Begin with the base command shared by plugins of this set.
         command = _create_base_command(
             method.name, owner, method.usage, methods, base_options, on_invoke=on_invoke
         )
 
         # Then, add plugin-specific options.
-        command = add_options_to_command(command, method.plugin_class.options())
+        command = add_options_to_command(command, method.plugin_class.options(how=method.name))
 
         method_map[method.name] = command
 
@@ -977,7 +1001,7 @@ def create_method_dispatcher_command(
             assert param.name is not None  # narrow type
 
             command_name, method_name, param_name = (
-                command.name.upper(),
+                owner.upper(),
                 method.name.upper(),
                 param.name.upper(),
             )
