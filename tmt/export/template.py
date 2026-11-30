@@ -9,11 +9,21 @@ import tmt.utils.templates
 from tmt.utils import Path
 
 
+class TemplateExporterData(tmt.export.ExportPluginData):
+    template: Optional[Path] = None
+
+
 @tmt.base.core.FmfId.provides_export('template')
 @tmt.base.core.Test.provides_export('template')
 @tmt.base.plan.Plan.provides_export('template')
 @tmt.base.core.Story.provides_export('template')
-class TemplateExporter(tmt.export.ExportPlugin):
+class TemplateExporter(tmt.export.ExportPlugin[TemplateExporterData]):
+    """
+    Export objects as documents rendered from a template.
+    """
+
+    _data_class = TemplateExporterData
+
     @classmethod
     def render_template(
         cls,
@@ -35,18 +45,15 @@ class TemplateExporter(tmt.export.ExportPlugin):
             **variables,
         )
 
-    @classmethod
     def export_fmfid_collection(
-        cls,
+        self,
         fmf_ids: list[tmt.base.core.FmfId],
         keys: Optional[list[str]] = None,
-        template: Optional[Path] = None,
-        **kwargs: Any,
     ) -> str:
         return '\n\n'.join(
             [
-                cls.render_template(
-                    template_filepath=template,
+                self.render_template(
+                    template_filepath=self.data.template,
                     default_template_filename='default-fmfid.j2',
                     keys=keys,
                     FMF_ID=fmf_id,
@@ -55,18 +62,16 @@ class TemplateExporter(tmt.export.ExportPlugin):
             ]
         )
 
-    @classmethod
     def export_test_collection(
-        cls,
+        self,
         tests: list[tmt.base.core.Test],
         keys: Optional[list[str]] = None,
-        template: Optional[Path] = None,
-        **kwargs: Any,
+        # template: Optional[Path] = None,
     ) -> str:
         return '\n\n'.join(
             [
-                cls.render_template(
-                    template_filepath=template,
+                self.render_template(
+                    template_filepath=self.data.template,
                     default_template_filename='default-test.j2',
                     keys=keys,
                     TEST=test,
@@ -75,9 +80,8 @@ class TemplateExporter(tmt.export.ExportPlugin):
             ]
         )
 
-    @classmethod
     def export_plan_collection(
-        cls,
+        self,
         plans: list[tmt.base.plan.Plan],
         keys: Optional[list[str]] = None,
         template: Optional[Path] = None,
@@ -85,8 +89,8 @@ class TemplateExporter(tmt.export.ExportPlugin):
     ) -> str:
         return '\n\n'.join(
             [
-                cls.render_template(
-                    template_filepath=template,
+                self.render_template(
+                    template_filepath=self.data.template,
                     default_template_filename='default-plan.j2',
                     keys=keys,
                     PLAN=plan,
@@ -95,9 +99,8 @@ class TemplateExporter(tmt.export.ExportPlugin):
             ]
         )
 
-    @classmethod
     def export_story_collection(
-        cls,
+        self,
         stories: list[tmt.base.core.Story],
         keys: Optional[list[str]] = None,
         template: Optional[Path] = None,
@@ -106,8 +109,8 @@ class TemplateExporter(tmt.export.ExportPlugin):
     ) -> str:
         return '\n\n'.join(
             [
-                cls.render_template(
-                    template_filepath=template,
+                self.render_template(
+                    template_filepath=self.data.template,
                     default_template_filename='default-story.j2',
                     keys=keys,
                     STORY=story,

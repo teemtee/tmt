@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Optional
 
 import tmt.base.core
 import tmt.export
@@ -6,36 +6,35 @@ import tmt.export.template
 from tmt.utils import Path
 
 
+class RestructuredExportData(tmt.export.ExportPluginData):
+    template: Optional[Path] = None
+    include_title: bool = True
+
+
 @tmt.base.core.Story.provides_export('rst')
-class RestructuredExporter(tmt.export.ExportPlugin):
-    @classmethod
+class RestructuredExporter(tmt.export.ExportPlugin[RestructuredExportData]):
+    """
+    Export objects as Restructured Text documents.
+    """
+
+    _data_class = RestructuredExportData
+
     def export_story(
-        cls,
+        self,
         story: tmt.base.core.Story,
         keys: Optional[list[str]] = None,
-        template: Optional[Path] = None,
-        include_title: bool = True,
     ) -> str:
         return tmt.export.template.TemplateExporter.render_template(
-            template_filepath=template,
+            template_filepath=self.data.template,
             default_template_filename='default-story.rst.j2',
             keys=keys,
             STORY=story,
-            INCLUDE_TITLE=include_title,
+            INCLUDE_TITLE=self.data.include_title,
         )
 
-    @classmethod
     def export_story_collection(
-        cls,
+        self,
         stories: list[tmt.base.core.Story],
         keys: Optional[list[str]] = None,
-        template: Optional[Path] = None,
-        include_title: bool = True,
-        **kwargs: Any,
     ) -> str:
-        return '\n\n'.join(
-            [
-                cls.export_story(story, keys=keys, template=template, include_title=include_title)
-                for story in stories
-            ]
-        )
+        return '\n\n'.join([self.export_story(story, keys=keys) for story in stories])

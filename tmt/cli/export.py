@@ -1,373 +1,206 @@
 from collections.abc import Sequence
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
-import tmt
+import click
+
+import tmt.base
 import tmt.base.core
-import tmt.utils
-from tmt.cli import Context, pass_context
+import tmt.base.plan
+import tmt.cli
+import tmt.options
 from tmt.cli._root import (
     _load_policies,
-    environment_options,
-    filtering_options_long,
     plans,
-    policy_options,
     stories,
-    story_flags_filter_options,
     tests,
 )
+from tmt.export import ExportableT
+from tmt.log import Logger
 from tmt.options import (
-    Deprecated,
+    create_method_dispatcher_command,
     option,  # pyright: ignore[reportUnknownVariableType]
 )
+from tmt.policy import Policy
 from tmt.utils import Path
 
-_test_export_formats = list(tmt.Test.get_export_plugin_registry().iter_plugin_ids())
-_test_export_default = 'yaml'
+_BASE_EXPORT_COMMAND_OPTIONS: Sequence[tmt.options.ClickOptionDecoratorType] = [
+    *tmt.options.FILTERING_OPTIONS_LONG,
+    option(
+        '--fmf-id',
+        is_flag=True,
+        help='Show fmf identifiers instead of test metadata.',
+    ),
+    option(
+        '-n',
+        '--dry',
+        is_flag=True,
+        help="Run in dry mode. No changes, please.",
+    ),
+    *tmt.options.VERBOSITY_OPTIONS,
+    *tmt.options.POLICY_OPTIONS,
+]
 
 
-@tests.command(name='export')
-@pass_context
-@filtering_options_long
-@option(
-    '-h',
-    '--how',
-    default=_test_export_default,
-    show_default=True,
-    help='Output format.',
-    choices=_test_export_formats,
-)
-@option(
-    '--format',
-    default=_test_export_default,
-    show_default=True,
-    help='Output format.',
-    deprecated=Deprecated('1.21', hint='use --how instead'),
-    choices=_test_export_formats,
-)
-@option(
-    '--nitrate',
-    is_flag=True,
-    help="Export test metadata to Nitrate.",
-    deprecated=Deprecated('1.21', hint="use '--how nitrate' instead"),
-)
-@option(
-    '--project-id',
-    help='Use specific Polarion project ID.',
-)
-@option(
-    '--link-polarion / --no-link-polarion',
-    default=False,
-    is_flag=True,
-    help='Add Polarion link to fmf testcase metadata',
-)
-@option(
-    '--bugzilla',
-    is_flag=True,
-    help="""
-         Link Nitrate case to Bugzilla specified in the 'link' attribute with the relation
-         'verifies'.
-         """,
-)
-@option(
-    '--ignore-git-validation',
-    is_flag=True,
-    help="""
-         Ignore unpublished git changes and export to Nitrate. The case might not be able to be
-         scheduled!
-         """,
-)
-@option(
-    '--append-summary / --no-append-summary',
-    default=False,
-    is_flag=True,
-    help="""
-         Include test summary in the Nitrate/Polarion test case summary as well. By default, only
-         the repository name and test name are used.
-         """,
-)
-@option(
-    '--create',
-    is_flag=True,
-    help="Create test cases in nitrate if they don't exist.",
-)
-@option(
-    '--general / --no-general',
-    default=False,
-    is_flag=True,
-    help="""
-         Link Nitrate case to component's General plan. Disabled by default. Note that this will
-         unlink any previously connected general plans.
-         """,
-)
-@option(
-    '--link-runs / --no-link-runs',
-    default=False,
-    is_flag=True,
-    help="""
-         Link Nitrate case to all open runs of descendant plans of General plan. Disabled by
-         default. Implies --general option.
-         """,
-)
-@option(
-    '--fmf-id',
-    is_flag=True,
-    help='Show fmf identifiers instead of test metadata.',
-)
-@option(
-    '--duplicate / --no-duplicate',
-    default=False,
-    show_default=True,
-    is_flag=True,
-    help="""
-         Allow or prevent creating duplicates in Nitrate by searching for existing test cases with
-         the same fmf identifier.
-         """,
-)
-@option(
-    '-n',
-    '--dry',
-    is_flag=True,
-    help="Run in dry mode. No changes, please.",
-)
-@option(
-    '-d',
-    '--debug',
-    is_flag=True,
-    help='Provide as much debugging details as possible.',
-)
-# TODO: move to `template` export plugin options
-@option(
-    '--template',
-    metavar='PATH',
-    help="Path to a template to use for rendering the export. Used with '--how=template' only.",
-)
-@policy_options
-def tests_export(
-    context: Context,
-    format: str,
-    how: str,
-    nitrate: bool,
-    bugzilla: bool,
-    template: Optional[str],
-    policy_files: Sequence[Path],
-    policy_names: Sequence[str],
-    policy_root: Optional[Path],
-    **kwargs: Any,
+def _export_fmf_ids(
+    context: 'tmt.cli.Context', how: str, load_objects: Callable[[], Sequence[tmt.base.Core]]
 ) -> None:
-    """
-    Export test data into the desired format.
-
-    Regular expression can be used to filter tests by name.
-    Use '.' to select tests under the current working directory.
-    """
-
-    tmt.Test.store_cli_invocation(context)
-
-    if nitrate:
-        context.obj.common.warn(
-            "Option '--nitrate' is deprecated, please use '--how nitrate' instead."
+    context.obj.print(
+        tmt.base.core.FmfId.export_collection(
+            collection=[obj.fmf_id for obj in load_objects()],
+            format=how,
+            logger=context.obj.logger,
         )
-        how = 'nitrate'
+    )
 
-    if format != _test_export_default:
-        context.obj.common.warn("Option '--format' is deprecated, please use '--how' instead.")
 
-        how = format
+def _export_objects(
+    context: 'tmt.cli.Context',
+    how: str,
+    object_class: type[ExportableT],
+    load_objects: Callable[[], list[ExportableT]],
+    apply_policy: Optional[Callable[[Policy, list[ExportableT], Logger], None]] = None,
+    policy_files: Sequence[Path] = (),
+    policy_names: Sequence[str] = (),
+    policy_root: Optional[Path] = None,
+) -> None:
 
-    # TODO: move this "requires bugzilla" flag to export plugin level.
-    if bugzilla and how not in ('nitrate', 'polarion'):
-        raise tmt.utils.GeneralError(
-            "The --bugzilla option is supported only with --nitrate or --polarion for now."
-        )
+    objects = load_objects()
 
-    if kwargs.get('fmf_id'):
-        context.obj.print(
-            tmt.base.core.FmfId.export_collection(
-                collection=[test.fmf_id for test in context.obj.tree.tests()],
-                format=how,
-                template=Path(template) if template else None,
-            )
-        )
-
-    else:
-        tests = context.obj.tree.tests()
-
+    if apply_policy is not None:
         policies = _load_policies(policy_names, policy_files, policy_root)
 
         for policy in policies:
-            policy.apply_to_tests(tests=tests, logger=context.obj.logger)
+            apply_policy(policy, objects, context.obj.logger)
 
-        context.obj.print(
-            tmt.Test.export_collection(
-                collection=tests,
-                format=how,
-                template=Path(template) if template else None,
+    context.obj.print(
+        object_class.export_collection(collection=objects, format=how, logger=context.obj.logger)
+    )
+
+
+def _create_export_command(
+    exportable: type[ExportableT],
+    extra_options: Optional[Sequence[tmt.options.ClickOptionDecoratorType]] = None,
+) -> click.Command:
+    from tmt.options import add_options_to_command
+
+    extra_options = extra_options or []
+
+    def on_invoke(
+        context: 'tmt.cli.Context',
+        how: str,
+        policy_files: Sequence[Path] = (),
+        policy_names: Sequence[str] = (),
+        policy_root: Optional[Path] = None,
+        fmf_id: bool = False,
+        **kwargs: Any,
+    ) -> None:
+        if isinstance(exportable, tmt.base.Core):
+            exportable.store_cli_invocation(context)
+
+        if fmf_id:
+            _export_fmf_ids(context, how, lambda: context.obj.tree.tests())
+
+            return
+
+        if exportable is tmt.base.core.Test:
+            _export_objects(
+                context,
+                how,
+                exportable,
+                # ignore[arg-type,return-value]: `ExportableT` and `Exportable`
+                # are self-referencing, and mypy can't infer things correctly.
+                lambda: context.obj.tree.tests(),  # type: ignore[arg-type,return-value]
+                lambda policy, objects, logger: policy.apply_to_tests(
+                    # ignore[arg-type]: `Test` does not map easily to `ExportableT`,
+                    # with the self-referencing. The code is correct, but
+                    # type checker has hard time to prove it.
+                    tests=objects,  # type: ignore[arg-type]
+                    logger=logger,
+                ),
+                policy_files,
+                policy_names,
+                policy_root,
             )
-        )
 
+        elif exportable is tmt.base.plan.Plan:
+            _export_objects(
+                context,
+                how,
+                exportable,
+                # ignore[arg-type,return-value]: `ExportableT` and `Exportable`
+                # are self-referencing, and mypy can't infer things correctly.
+                lambda: context.obj.tree.plans(),  # type: ignore[arg-type,return-value]
+                lambda policy, objects, logger: policy.apply_to_plans(
+                    # ignore[arg-type]: `Plan` does not map easily to `ExportableT`,
+                    # with the self-referencing. The code is correct, but
+                    # type checker has hard time to prove it.
+                    plans=objects,  # type: ignore[arg-type]
+                    logger=logger,
+                ),
+                policy_files,
+                policy_names,
+                policy_root,
+            )
 
-_plan_export_formats = list(tmt.Plan.get_export_plugin_registry().iter_plugin_ids())
-_plan_export_default = 'yaml'
+        elif exportable is tmt.base.core.Story:
+            # Stories seem to have some special filtering.
+            implemented: bool = kwargs['implemented']
+            verified: bool = kwargs['verified']
+            documented: bool = kwargs['documented']
+            covered: bool = kwargs['covered']
+            unimplemented: bool = kwargs['unimplemented']
+            unverified: bool = kwargs['unverified']
+            undocumented: bool = kwargs['undocumented']
+            uncovered: bool = kwargs['uncovered']
 
+            def _load_stories() -> list[tmt.base.core.Story]:
+                return [
+                    story
+                    for story in context.obj.tree.stories(whole=True)
+                    if story._match(
+                        implemented,
+                        verified,
+                        documented,
+                        covered,
+                        unimplemented,
+                        unverified,
+                        undocumented,
+                        uncovered,
+                    )
+                ]
 
-@plans.command(name='export')
-@pass_context
-@filtering_options_long
-@option(
-    '-h',
-    '--how',
-    default=_plan_export_default,
-    show_default=True,
-    help='Output format.',
-    choices=_plan_export_formats,
-)
-@option(
-    '--format',
-    default=_plan_export_default,
-    show_default=True,
-    help='Output format.',
-    deprecated=Deprecated('1.21', hint='use --how instead'),
-    choices=_plan_export_formats,
-)
-@option(
-    '-d',
-    '--debug',
-    is_flag=True,
-    help='Provide as much debugging details as possible.',
-)
-# TODO: move to `template` export plugin options
-@option(
-    '--template',
-    metavar='PATH',
-    help="Path to a template to use for rendering the export. Used with '--how=template' only.",
-)
-@environment_options
-@policy_options
-def plans_export(
-    context: Context,
-    how: str,
-    format: str,
-    template: Optional[str],
-    policy_files: Sequence[Path],
-    policy_names: Sequence[str],
-    policy_root: Optional[Path],
-    **kwargs: Any,
-) -> None:
-    """
-    Export plans into desired format.
+            _export_objects(
+                context,
+                how,
+                exportable,
+                _load_stories,  # type: ignore[arg-type]
+                # TODO: implement policy for stories, then we can turn
+                # this into `lambda` & drop the `Optional` trait from
+                # the signature.
+                None,
+                policy_files,
+                policy_names,
+                policy_root,
+            )
 
-    Regular expression can be used to filter plans by name.
-    Use '.' to select plans under the current working directory.
-    """
-
-    tmt.Plan.store_cli_invocation(context)
-
-    if format != _test_export_default:
-        context.obj.common.warn("Option '--format' is deprecated, please use '--how' instead.")
-
-        how = format
-
-    plans = context.obj.tree.plans()
-
-    policies = _load_policies(policy_names, policy_files, policy_root)
-
-    for policy in policies:
-        policy.apply_to_plans(plans=plans, logger=context.obj.logger)
-
-    context.obj.print(
-        tmt.Plan.export_collection(
-            collection=plans,
-            format=how,
-            template=Path(template) if template else None,
-        )
+    command = create_method_dispatcher_command(
+        list(exportable._export_plugin_registry.iter_plugins()),
+        'export',
+        '',
+        [*_BASE_EXPORT_COMMAND_OPTIONS, *extra_options],
+        # ignore[arg-type]: the actual callable defines way more parameters,
+        # the type allows `**kwargs` only. That's fine, but mypy cannot
+        # verify that.
+        on_invoke=on_invoke,  # type: ignore[arg-type]
     )
 
-
-_story_export_formats = list(tmt.Story.get_export_plugin_registry().iter_plugin_ids())
-_story_export_default = 'yaml'
+    return add_options_to_command(command, [])
 
 
-@stories.command(name='export')
-@pass_context
-@filtering_options_long
-@story_flags_filter_options
-@option(
-    '-h',
-    '--how',
-    default=_story_export_default,
-    show_default=True,
-    help='Output format.',
-    choices=_story_export_formats,
-)
-@option(
-    '--format',
-    default=_story_export_default,
-    show_default=True,
-    help='Output format.',
-    deprecated=Deprecated('1.21', hint='use --how instead'),
-    choices=_story_export_formats,
-)
-@option(
-    '-d',
-    '--debug',
-    is_flag=True,
-    help='Provide as much debugging details as possible.',
-)
-# TODO: move to `template` export plugin options
-@option(
-    '--template',
-    metavar='PATH',
-    help="""
-        Path to a template to use for rendering the export.
-        Used with '--how=rst|template' only.
-        """,
-)
-def stories_export(
-    context: Context,
-    how: str,
-    format: str,
-    implemented: bool,
-    verified: bool,
-    documented: bool,
-    covered: bool,
-    unimplemented: bool,
-    unverified: bool,
-    undocumented: bool,
-    uncovered: bool,
-    template: Optional[str],
-    **kwargs: Any,
-) -> None:
-    """
-    Export selected stories into desired format.
-
-    Regular expression can be used to filter stories by name.
-    Use '.' to select stories under the current working directory.
-    """
-
-    tmt.Story.store_cli_invocation(context)
-
-    if format != _test_export_default:
-        context.obj.common.warn("Option '--format' is deprecated, please use '--how' instead.")
-
-        how = format
-
-    stories = [
-        story
-        for story in context.obj.tree.stories(whole=True)
-        if story._match(
-            implemented,
-            verified,
-            documented,
-            covered,
-            unimplemented,
-            unverified,
-            undocumented,
-            uncovered,
-        )
-    ]
-
-    context.obj.print(
-        tmt.Story.export_collection(
-            collection=stories, format=how, template=Path(template) if template else None
-        )
+tests.add_command(_create_export_command(tmt.base.core.Test))
+plans.add_command(_create_export_command(tmt.base.plan.Plan))
+stories.add_command(
+    _create_export_command(
+        tmt.base.core.Story, extra_options=tmt.options.STORY_FLAGS_FILTER_OPTIONS
     )
+)

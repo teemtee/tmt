@@ -8,7 +8,12 @@ import tmt.utils
 @tmt.base.core.Test.provides_export('json')
 @tmt.base.plan.Plan.provides_export('json')
 @tmt.base.core.Story.provides_export('json')
-class JSONExporter(tmt.export.TrivialExporter):
-    @classmethod
-    def _export(cls, data: tmt.export._RawExported) -> str:
+class JSONExporter(tmt.export.TrivialExporter[tmt.export.ExportPluginData]):
+    """
+    Export objects as JSON blob.
+    """
+
+    _data_class = tmt.export.ExportPluginData
+
+    def _export(self, data: tmt.export._RawExported) -> str:
         return tmt.utils.to_json(data)
