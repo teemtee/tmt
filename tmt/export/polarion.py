@@ -7,6 +7,7 @@ import fmf.utils
 from click import echo
 
 import tmt.base.core
+import tmt.container
 import tmt.export
 from tmt.identifier import ID_KEY, add_uuid_if_not_defined
 from tmt.utils import ConvertError, Path
@@ -179,7 +180,7 @@ def add_hyperlink(polarion_case: PolarionTestCase, link: str, role: str = 'tests
                 polarion_case.remove_hyperlink(hyperlink)
 
 
-def export_to_polarion(test: tmt.base.core.Test) -> None:
+def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporterData') -> None:
     """
     Export fmf metadata to a Polarion test case
     """
@@ -188,20 +189,10 @@ def export_to_polarion(test: tmt.base.core.Test) -> None:
 
     import_polarion()
 
-    # Check command line options
-    create = test.opt('create')
-    link_bugzilla = test.opt('bugzilla')
-    project_id = test.opt('project_id')
-    dry_mode = test.is_dry_run
-    duplicate = test.opt('duplicate')
-    link_polarion = test.opt('link_polarion')
-    append_summary = test.opt('append-summary')
-    ignore_git_validation = test.opt('ignore_git_validation')
-
     # Check git is already correct
     valid, error_msg = tmt.utils.git.validate_git_status(test)
     if not valid:
-        if ignore_git_validation:
+        if exporter_data.ignore_git_validation:
             echo(style(f"Exporting regardless '{error_msg}'.", fg='red'))
         else:
             raise ConvertError(
@@ -210,22 +201,24 @@ def export_to_polarion(test: tmt.base.core.Test) -> None:
             )
 
     polarion_case = None
-    if not duplicate:
-        polarion_case = get_polarion_case(test.node, project_id)
-    summary = tmt.export.nitrate.prepare_extra_summary(test, append_summary, ignore_git_validation)
+    if not exporter_data.duplicate:
+        polarion_case = get_polarion_case(test.node, str(exporter_data.project_id))
+    summary = tmt.export.nitrate.prepare_extra_summary(
+        test, exporter_data.append_summary, exporter_data.ignore_git_validation
+    )
     assert test.path is not None  # narrow type
     test_path = test.node.root / test.path.unrooted()
 
     if not polarion_case:
-        if create:
-            if not project_id:
+        if exporter_data.create:
+            if not exporter_data.project_id:
                 raise ConvertError(
                     "Please provide project_id so tmt knows which "
                     "Polarion project to use for this test case."
                 )
-            if not dry_mode:
+            if not exporter_data.is_dry_run:
                 polarion_case = create_polarion_case(
-                    summary, project_id=project_id, path=test_path
+                    summary, project_id=str(exporter_data.project_id), path=test_path
                 )
             else:
                 echo(style(f"Test case '{summary}' created.", fg='blue'))
@@ -237,7 +230,7 @@ def export_to_polarion(test: tmt.base.core.Test) -> None:
             )
 
     # Title
-    if not dry_mode:
+    if not exporter_data.is_dry_run:
         assert polarion_case  # Narrow type
         if test.summary is not None and polarion_case.title != test.summary:
             polarion_case.title = test.summary
@@ -247,10 +240,10 @@ def export_to_polarion(test: tmt.base.core.Test) -> None:
         echo(style('title: ', fg='green') + test.summary)
 
     # Add id to Polarion case
-    uuid = add_uuid_if_not_defined(test.node, dry_mode, test._logger)
+    uuid = add_uuid_if_not_defined(test.node, exporter_data.is_dry_run, test._logger)
     if not uuid:
         uuid = test.node.get(ID_KEY)
-    if not dry_mode:
+    if not exporter_data.is_dry_run:
         assert polarion_case  # Narrow type
         polarion_case.tmtid = uuid
         polarion_case.update()  # upload the ID first so the case can be found in case of errors
@@ -265,7 +258,7 @@ def export_to_polarion(test: tmt.base.core.Test) -> None:
                     fg='yellow',
                 )
             )
-    if dry_mode or (polarion_case is not None and polarion_case.tmtid):
+    if exporter_data.is_dry_run or (polarion_case is not None and polarion_case.tmtid):
         echo(style(f"Append the ID {uuid}.", fg='green'))
 
     # Description
@@ -276,7 +269,7 @@ def export_to_polarion(test: tmt.base.core.Test) -> None:
         description += '<br/>Environment variables:'
         for key, value in test.environment.items():
             description += f'<br/>{key}={value}'
-    if not dry_mode:
+    if not exporter_data.is_dry_run:
         assert polarion_case  # Narrow type
         polarion_case.description = description
     echo(style('description: ', fg='green') + description)
@@ -284,14 +277,14 @@ def export_to_polarion(test: tmt.base.core.Test) -> None:
     # Automation
     if test.node.get('extra-task'):
         automation_script = test.node.get('extra-task')
-        if not ignore_git_validation and test.fmf_id.url is not None:
+        if not exporter_data.ignore_git_validation and test.fmf_id.url is not None:
             automation_script += f'<br/>{test.fmf_id.url}'
-    elif ignore_git_validation:
+    elif exporter_data.ignore_git_validation:
         automation_script = "local"
     else:
         assert test.fmf_id.url is not None  # narrow type
         automation_script = test.fmf_id.url
-    if not dry_mode:
+    if not exporter_data.is_dry_run:
         assert polarion_case  # Narrow type
         polarion_case.caseautomation = 'automated'
         if test.link:
@@ -306,7 +299,7 @@ def export_to_polarion(test: tmt.base.core.Test) -> None:
     echo(style('script: ', fg='green') + automation_script)
 
     # Components
-    if not dry_mode:
+    if not exporter_data.is_dry_run:
         assert polarion_case  # Narrow type
         polarion_case.caselevel = 'component'
         polarion_case.testtype = 'functional'
@@ -320,7 +313,7 @@ def export_to_polarion(test: tmt.base.core.Test) -> None:
     echo(style('components: ', fg='green') + ' '.join(test.component))
 
     # Tags and Importance
-    if not dry_mode:
+    if not exporter_data.is_dry_run:
         assert polarion_case  # Narrow type
         if test.tier is not None:
             if int(test.tier) <= 1:
@@ -334,7 +327,7 @@ def export_to_polarion(test: tmt.base.core.Test) -> None:
             polarion_case.caseimportance = 'medium'
 
     test.tag.append('fmf-export')
-    if not dry_mode:
+    if not exporter_data.is_dry_run:
         assert polarion_case  # Narrow type
         polarion_case.tags = ' '.join(test.tag)
     echo(style('tags: ', fg='green') + ' '.join(set(test.tag)))
@@ -345,7 +338,7 @@ def export_to_polarion(test: tmt.base.core.Test) -> None:
         email_address = email.utils.parseaddr(test.contact[0])[1]
         login_name = email_address[: email_address.find('@')]
         try:
-            if not dry_mode:
+            if not exporter_data.is_dry_run:
                 assert polarion_case  # Narrow type
                 polarion_case.add_assignee(login_name)
             echo(style('default tester: ', fg='green') + login_name)
@@ -353,7 +346,7 @@ def export_to_polarion(test: tmt.base.core.Test) -> None:
             log.debug(err)
 
     # Status
-    if not dry_mode:
+    if not exporter_data.is_dry_run:
         assert polarion_case  # Narrow type
         if test.enabled:
             polarion_case.status = 'approved'
@@ -362,7 +355,7 @@ def export_to_polarion(test: tmt.base.core.Test) -> None:
     echo(style('enabled: ', fg='green') + str(test.enabled))
 
     echo(style("Append the Polarion test case link.", fg='green'))
-    if not dry_mode and link_polarion:
+    if not exporter_data.is_dry_run and exporter_data.link_polarion:
         assert polarion_case  # Narrow type
         with test.node as data:
             server_url = str(polarion_case._session._server.url)
@@ -399,46 +392,114 @@ def export_to_polarion(test: tmt.base.core.Test) -> None:
                 log.debug(err)
 
     # Add bugs to the Polarion case
-    if not dry_mode:
+    if not exporter_data.is_dry_run:
         assert polarion_case  # Narrow type
         polarion_case.tcmsbug = ', '.join(str(bug_ids))
 
     # Add TCMS Case ID to Polarion case
-    if test.node.get('extra-nitrate') and not dry_mode:
+    if test.node.get('extra-nitrate') and not exporter_data.is_dry_run:
         assert polarion_case  # Narrow type
         tcms_case_id_search = re.search(r'\d+', test.node.get("extra-nitrate"))
         if tcms_case_id_search:
             polarion_case.tcmscaseid = str(int(tcms_case_id_search.group()))
 
     # Add Requirements to Polarion case
-    if not dry_mode:
+    if not exporter_data.is_dry_run:
         assert polarion_case  # Narrow type
         for req in requirements:
             polarion_case.add_linked_item(req, 'verifies')
 
     # Update Polarion test case
-    if not dry_mode:
+    if not exporter_data.is_dry_run:
         assert polarion_case  # Narrow type
         polarion_case.update()
     echo(style(f"Test case '{summary}' successfully exported to Polarion.", fg='magenta'))
 
     # Optionally link Bugzilla to Polarion case
-    if link_bugzilla and bug_ids and not dry_mode:
+    if exporter_data.bugzilla and bug_ids and not exporter_data.is_dry_run:
         assert polarion_case  # Narrow type
         case_id = f"{polarion_case.project_id}/workitem?id={polarion_case.work_item_id!s}"
         tmt.export.bz_set_coverage(bug_ids, case_id, POLARION_TRACKER_ID)
 
 
+@tmt.container.container
+class PolarionExporterData(tmt.export.ExportPluginData):
+    project_id: Optional[int] = tmt.container.field(
+        option='--project-id',
+        default=None,
+        metavar='PROJECT-ID',
+        help='Use specific Polarion project ID.',
+    )
+
+    link_polarion: bool = tmt.container.field(
+        option='--link-polarion/--no-link-polarion',
+        default=False,
+        is_flag=True,
+        help='Add Polarion link to fmf testcase metadata',
+    )
+
+    append_summary: bool = tmt.container.field(
+        option='--append-summary/--no-append-summary',
+        default=False,
+        is_flag=True,
+        help="""
+             Include test summary in the Nitrate/Polarion test case summary as well. By default,
+             only the repository name and test name are used.
+             """,
+    )
+
+    duplicate: bool = tmt.container.field(
+        option='--duplicate/--no-duplicate',
+        default=False,
+        is_flag=True,
+        help="""
+             Allow or prevent creating duplicates in Polarion by searching
+             for existing test cases with the same fmf identifier.
+             """,
+    )
+
+    ignore_git_validation: bool = tmt.container.field(
+        option='--ignore-git-validation/--no-ignore-git-validation',
+        default=False,
+        is_flag=True,
+        help="""
+             Ignore unpublished git changes and export to Nitrate. The case might not be able to be
+             scheduled!
+             """,
+    )
+
+    create: bool = tmt.container.field(
+        option='--create/--no-create',
+        default=False,
+        is_flag=True,
+        help="Create test cases in nitrate if they don't exist.",
+    )
+
+    bugzilla: bool = tmt.container.field(
+        option='--bugzilla/--no-bugzilla',
+        default=False,
+        is_flag=True,
+        help="""
+             Link Nitrate case to Bugzilla specified in the 'link' attribute with the relation
+             'verifies'.
+             """,
+    )
+
+
 @tmt.base.core.Test.provides_export('polarion')
-class PolarionExporter(tmt.export.ExportPlugin):
-    @classmethod
+class PolarionExporter(tmt.export.ExportPlugin[PolarionExporterData]):
+    """
+    Export objects as Polarion test cases.
+    """
+
+    _data_class = PolarionExporterData
+
     def export_test_collection(
-        cls,
+        self,
         tests: list[tmt.base.core.Test],
         keys: Optional[list[str]] = None,
-        **kwargs: Any,
     ) -> str:
         for test in tests:
-            export_to_polarion(test)
+            export_to_polarion(test, self.data)
 
         return ''

@@ -848,13 +848,10 @@ def create_method_dispatcher_class(
                 from tmt.utils.hints import print_hints
 
                 # Use run for logging, steps may not be initialized yet
-                assert context.obj.run is not None  # narrow type
                 assert self.name is not None  # narrow type
 
-                print_hints(
-                    f'{self.name}/{how}', ignore_missing=True, logger=context.obj.run._logger
-                )
-                print_hints(self.name, ignore_missing=True, logger=context.obj.run._logger)
+                print_hints(f'{self.name}/{how}', ignore_missing=True, logger=context.obj.logger)
+                print_hints(self.name, ignore_missing=True, logger=context.obj.logger)
 
                 raise tmt.utils.SpecificationError(f"Unsupported {self.name} method '{how}'.")
 

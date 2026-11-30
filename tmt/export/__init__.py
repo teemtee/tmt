@@ -27,16 +27,19 @@ from typing import (
 import fmf.utils
 from click import echo
 
+import tmt.container
 import tmt.log
+import tmt.options
 import tmt.utils
-from tmt.container import container, simple_field
-from tmt.plugins import PluginRegistry
+from tmt.container import container, container_keys, simple_field
+from tmt.plugins import Method, PluginRegistry
 from tmt.utils import Path
 from tmt.utils.themes import style
 
 if TYPE_CHECKING:
     import tmt.base.core
     import tmt.base.plan
+    import tmt.cli
 
 TEMPLATES_RESOURCE = 'export/templates'
 
@@ -60,7 +63,7 @@ HEADING_PATTERN = re.compile(r'^(?P<title><h(?P<level>[1-4])>.+?</h\2>)$', re.MU
 
 # ignore[type-arg]: bound type vars cannot be generic, and it would create a loop anyway.
 ExportableT = TypeVar('ExportableT', bound='Exportable')  # type: ignore[type-arg]
-ExportClass = type['ExportPlugin']
+ExportClass = type['ExportPlugin[Any]']
 
 _RawExportedInstance = dict[str, Any]
 _RawExportedCollection = list[_RawExportedInstance]
@@ -82,7 +85,7 @@ class Exportable(Generic[ExportableT], tmt.utils._CommonBase, abc.ABC):  # noqa:
     # here, the mapping would be shared by all classes, which is not a desirable attribute.
     # Instead, mapping will be created by get_export_plugin_registry() method when called for the
     # first time.
-    _export_plugin_registry: ClassVar[PluginRegistry[ExportClass]]
+    _export_plugin_registry: ClassVar[PluginRegistry[Method[ExportClass]]]
 
     # Keep this method around, to correctly support Python's method resolution order.
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -90,7 +93,7 @@ class Exportable(Generic[ExportableT], tmt.utils._CommonBase, abc.ABC):  # noqa:
 
     # Cannot use @property as this must remain classmethod
     @classmethod
-    def get_export_plugin_registry(cls) -> PluginRegistry[ExportClass]:
+    def get_export_plugin_registry(cls) -> PluginRegistry[Method[ExportClass]]:
         """
         Return - or initialize - export plugin registry
         """
@@ -111,7 +114,7 @@ class Exportable(Generic[ExportableT], tmt.utils._CommonBase, abc.ABC):  # noqa:
         def _provides_export(export_cls: ExportClass) -> ExportClass:
             cls.get_export_plugin_registry().register_plugin(
                 plugin_id=format,
-                plugin=export_cls,
+                plugin=Method(format, export_cls),
                 logger=tmt.log.Logger.get_bootstrap_logger(),
             )
 
@@ -120,7 +123,13 @@ class Exportable(Generic[ExportableT], tmt.utils._CommonBase, abc.ABC):  # noqa:
         return _provides_export
 
     @classmethod
-    def _get_exporter(cls, format: str) -> Exporter:
+    def _get_exporter(
+        cls,
+        *,
+        format: str,
+        invocation: Optional['tmt.cli.CliInvocation'] = None,
+        logger: tmt.log.Logger,
+    ) -> Exporter:
         """
         Find an exporter for a given format.
 
@@ -134,14 +143,24 @@ class Exportable(Generic[ExportableT], tmt.utils._CommonBase, abc.ABC):  # noqa:
             format.
         """
 
-        exporter_class = cls.get_export_plugin_registry().get_plugin(format)
+        method = cls.get_export_plugin_registry().get_plugin(format)
 
-        if exporter_class is None:
+        if method is None:
             raise tmt.utils.GeneralError(
                 f"Export format '{format}' not supported for {cls.__name__.lower()}."
             )
 
-        return cast(Exporter, getattr(exporter_class, f'export_{cls.__name__.lower()}_collection'))
+        plugin_data_class = method.plugin_class.get_data_class()
+
+        if invocation is None:
+            data = plugin_data_class(how=format)
+
+        else:
+            data = plugin_data_class.from_cli_invocation(invocation)
+
+        plugin = method.plugin_class(data=data)
+
+        return cast(Exporter, getattr(plugin, f'export_{cls.__name__.lower()}_collection'))
 
     @abc.abstractmethod
     def _export(self, *, keys: Optional[list[str]] = None) -> _RawExportedInstance:
@@ -154,7 +173,14 @@ class Exportable(Generic[ExportableT], tmt.utils._CommonBase, abc.ABC):  # noqa:
 
         raise NotImplementedError
 
-    def export(self, *, format: str, keys: Optional[list[str]] = None, **kwargs: Any) -> str:
+    def export(
+        self,
+        *,
+        format: str,
+        keys: Optional[list[str]] = None,
+        exporter: Optional[Exporter] = None,
+        logger: tmt.log.Logger,
+    ) -> str:
         """
         Export this instance in a given format
         """
@@ -167,7 +193,8 @@ class Exportable(Generic[ExportableT], tmt.utils._CommonBase, abc.ABC):  # noqa:
             collection=[cast(ExportableT, self)],
             format=format,
             keys=keys,
-            **kwargs,
+            exporter=exporter,
+            logger=logger,
         )
 
     @classmethod
@@ -177,44 +204,81 @@ class Exportable(Generic[ExportableT], tmt.utils._CommonBase, abc.ABC):  # noqa:
         collection: list[Self],
         format: str,
         keys: Optional[list[str]] = None,
-        **kwargs: Any,
+        exporter: Optional[Exporter] = None,
+        logger: tmt.log.Logger,
     ) -> str:
         """
         Export collection of instances in a given format
         """
 
-        exporter = cls._get_exporter(format)
+        exporter = exporter or cls._get_exporter(format=format, logger=logger)
 
         try:
-            return exporter(collection, keys=keys, **kwargs)
+            return exporter(collection, keys=keys)
 
         except NotImplementedError as error:
             raise tmt.utils.GeneralError(
                 f"Export format '{format}' not supported for {cls.__name__.lower()} collection."
             ) from error
 
+    # TODO: same purpose as the code in tmt.steps.BasePlugin, handling
+    # individual step subcommands.
 
-class ExportPlugin(abc.ABC):
+
+@tmt.container.container
+class ExportPluginData(
+    tmt.utils.NormalizeKeysMixin,
+    tmt.container.SerializableContainer,
+):
+    how: str = tmt.container.field()
+
+    is_dry_run: bool = tmt.container.field(default=False)
+
+    @classmethod
+    def from_cli_invocation(cls, invocation: 'tmt.cli.CliInvocation') -> Self:
+        kwargs: dict[str, Any] = {
+            key: invocation.options[tmt.container.key_to_option(key)]
+            for key in container_keys(cls)
+            if key in invocation.options
+        }
+
+        kwargs['is_dry_run'] = invocation.options.get('dry', False)
+
+        return cls(**kwargs)
+
+
+ExportPluginDataT = TypeVar('ExportPluginDataT', bound=ExportPluginData)
+
+
+class ExportPlugin(abc.ABC, Generic[ExportPluginDataT]):
     """
     Base class for plugins providing metadata export functionality
     """
 
+    _data_class: type[ExportPluginDataT]
+
     @classmethod
+    def get_data_class(cls) -> type[ExportPluginDataT]:
+        return cls._data_class
+
+    data: ExportPluginDataT
+
+    def __init__(self, data: ExportPluginDataT) -> None:
+        self.data = data
+
     @abc.abstractmethod
-    def export_fmfid_collection(cls, fmf_ids: list['tmt.base.core.FmfId'], **kwargs: Any) -> str:
+    def export_fmfid_collection(self, fmf_ids: list['tmt.base.core.FmfId']) -> str:
         """
         Export collection of fmf ids
         """
 
         raise NotImplementedError
 
-    @classmethod
     @abc.abstractmethod
     def export_test_collection(
-        cls,
+        self,
         tests: list['tmt.base.core.Test'],
         keys: Optional[list[str]] = None,
-        **kwargs: Any,
     ) -> str:
         """
         Export collection of tests
@@ -222,13 +286,11 @@ class ExportPlugin(abc.ABC):
 
         raise NotImplementedError
 
-    @classmethod
     @abc.abstractmethod
     def export_plan_collection(
-        cls,
+        self,
         plans: list['tmt.base.plan.Plan'],
         keys: Optional[list[str]] = None,
-        **kwargs: Any,
     ) -> str:
         """
         Export collection of plans
@@ -236,19 +298,31 @@ class ExportPlugin(abc.ABC):
 
         raise NotImplementedError
 
-    @classmethod
     @abc.abstractmethod
     def export_story_collection(
-        cls,
+        self,
         stories: list['tmt.base.core.Story'],
         keys: Optional[list[str]] = None,
-        **kwargs: Any,
     ) -> str:
         """
         Export collection of stories
         """
 
         raise NotImplementedError
+
+    # TODO: big overlap with `BasePlugin.options` - both should be part
+    # of some "he who integrates with CLI" or "he who has data package"
+    # trait.
+    @classmethod
+    def options(cls, how: Optional[str] = None) -> list[tmt.options.ClickOptionDecoratorType]:
+        return [
+            metadata.option
+            for _, _, _, _, metadata in (
+                tmt.container.container_field(cls.get_data_class(), key)
+                for key in tmt.container.container_keys(cls.get_data_class())
+            )
+            if metadata.option is not None
+        ]
 
 
 # It's tempting to make this the default implementation of `ExporterPlugin` class,
@@ -258,7 +332,7 @@ class ExportPlugin(abc.ABC):
 # dedicated base.
 
 
-class TrivialExporter(ExportPlugin):
+class TrivialExporter(ExportPlugin[ExportPluginDataT]):
     """
     A helper base class for exporters with trivial export procedure.
 
@@ -268,9 +342,8 @@ class TrivialExporter(ExportPlugin):
     data to convert.
     """
 
-    @classmethod
     @abc.abstractmethod
-    def _export(cls, data: _RawExported) -> str:
+    def _export(self, data: _RawExported) -> str:
         """
         Perform the actual conversion of internal data package to desired format.
 
@@ -284,12 +357,10 @@ class TrivialExporter(ExportPlugin):
 
         raise NotImplementedError
 
-    @classmethod
     def export_fmfid_collection(
-        cls,
+        self,
         fmf_ids: list['tmt.base.core.FmfId'],
         keys: Optional[list[str]] = None,
-        **kwargs: Any,
     ) -> str:
         # Special case: fmf id export shall not display `ref` if it is equal
         # to the default branch.
@@ -303,34 +374,29 @@ class TrivialExporter(ExportPlugin):
 
             exported_fmf_ids.append(cast(tmt.base.core._RawFmfId, exported))
 
-        return cls._export(cast(list[_RawExportedInstance], exported_fmf_ids))
+        return self._export(cast(list[_RawExportedInstance], exported_fmf_ids))
 
-    @classmethod
     def export_test_collection(
-        cls,
+        self,
         tests: list['tmt.base.core.Test'],
         keys: Optional[list[str]] = None,
         **kwargs: Any,
     ) -> str:
-        return cls._export([test._export(keys=keys) for test in tests])
+        return self._export([test._export(keys=keys) for test in tests])
 
-    @classmethod
     def export_plan_collection(
-        cls,
+        self,
         plans: list['tmt.base.plan.Plan'],
         keys: Optional[list[str]] = None,
-        **kwargs: Any,
     ) -> str:
-        return cls._export([plan._export(keys=keys) for plan in plans])
+        return self._export([plan._export(keys=keys) for plan in plans])
 
-    @classmethod
     def export_story_collection(
-        cls,
+        self,
         stories: list['tmt.base.core.Story'],
         keys: Optional[list[str]] = None,
-        **kwargs: Any,
     ) -> str:
-        return cls._export([story._export(keys=keys) for story in stories])
+        return self._export([story._export(keys=keys) for story in stories])
 
 
 @container
