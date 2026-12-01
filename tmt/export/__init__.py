@@ -156,7 +156,7 @@ class Exportable(Generic[ExportableT], tmt.utils._CommonBase, abc.ABC):  # noqa:
             data = plugin_data_class(how=format)
 
         else:
-            data = plugin_data_class.from_cli_invocation(invocation)
+            data = plugin_data_class.from_cli_invocation(invocation, logger)
 
         plugin = method.plugin_class(data=data)
 
@@ -235,22 +235,27 @@ class ExportPluginData(
     is_dry_run: bool = tmt.container.field(default=False)
 
     @classmethod
-    def from_cli_invocation(cls, invocation: 'tmt.cli.CliInvocation') -> Self:
+    def from_cli_invocation(
+        cls, invocation: 'tmt.cli.CliInvocation', logger: tmt.log.Logger
+    ) -> Self:
         kwargs: dict[str, Any] = {
-            key: invocation.options[tmt.container.key_to_option(key)]
+            key: invocation.options[key]
             for key in container_keys(cls)
             if key in invocation.options
         }
 
         kwargs['is_dry_run'] = invocation.options.get('dry', False)
 
-        return cls(**kwargs)
+        data = cls(how=cast(dict[str, str], kwargs)['how'])
+        data._load_keys(kwargs, cls.__name__, logger)
+
+        return data
 
 
 ExportPluginDataT = TypeVar('ExportPluginDataT', bound=ExportPluginData)
 
 
-class ExportPlugin(abc.ABC, Generic[ExportPluginDataT]):
+class ExportPlugin(Generic[ExportPluginDataT]):
     """
     Base class for plugins providing metadata export functionality
     """
@@ -266,7 +271,6 @@ class ExportPlugin(abc.ABC, Generic[ExportPluginDataT]):
     def __init__(self, data: ExportPluginDataT) -> None:
         self.data = data
 
-    @abc.abstractmethod
     def export_fmfid_collection(self, fmf_ids: list['tmt.base.core.FmfId']) -> str:
         """
         Export collection of fmf ids
@@ -274,7 +278,6 @@ class ExportPlugin(abc.ABC, Generic[ExportPluginDataT]):
 
         raise NotImplementedError
 
-    @abc.abstractmethod
     def export_test_collection(
         self,
         tests: list['tmt.base.core.Test'],
@@ -286,7 +289,6 @@ class ExportPlugin(abc.ABC, Generic[ExportPluginDataT]):
 
         raise NotImplementedError
 
-    @abc.abstractmethod
     def export_plan_collection(
         self,
         plans: list['tmt.base.plan.Plan'],
@@ -298,7 +300,6 @@ class ExportPlugin(abc.ABC, Generic[ExportPluginDataT]):
 
         raise NotImplementedError
 
-    @abc.abstractmethod
     def export_story_collection(
         self,
         stories: list['tmt.base.core.Story'],

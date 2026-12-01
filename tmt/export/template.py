@@ -2,6 +2,7 @@ from typing import Any, Optional
 
 import tmt.base.core
 import tmt.base.plan
+import tmt.container
 import tmt.export
 import tmt.log
 import tmt.utils
@@ -9,8 +10,15 @@ import tmt.utils.templates
 from tmt.utils import Path
 
 
+@tmt.container.container
 class TemplateExporterData(tmt.export.ExportPluginData):
-    template: Optional[Path] = None
+    template: Optional[Path] = tmt.container.field(
+        option='--template',
+        default=None,
+        metavar='PATH',
+        help='Path to the template to render',
+        normalize=tmt.utils.normalize_path,
+    )
 
 
 @tmt.base.core.FmfId.provides_export('template')
@@ -38,7 +46,7 @@ class TemplateExporter(tmt.export.ExportPlugin[TemplateExporterData]):
             logger=tmt.log.Logger.get_bootstrap_logger(),
             assert_file=True,
         )
-        assert isinstance(template_filepath, Path)  # Narrow type
+
         return tmt.utils.templates.render_template_file(
             template_filepath,
             KEYS=keys,
@@ -66,7 +74,6 @@ class TemplateExporter(tmt.export.ExportPlugin[TemplateExporterData]):
         self,
         tests: list[tmt.base.core.Test],
         keys: Optional[list[str]] = None,
-        # template: Optional[Path] = None,
     ) -> str:
         return '\n\n'.join(
             [
@@ -84,8 +91,6 @@ class TemplateExporter(tmt.export.ExportPlugin[TemplateExporterData]):
         self,
         plans: list[tmt.base.plan.Plan],
         keys: Optional[list[str]] = None,
-        template: Optional[Path] = None,
-        **kwargs: Any,
     ) -> str:
         return '\n\n'.join(
             [
@@ -103,9 +108,6 @@ class TemplateExporter(tmt.export.ExportPlugin[TemplateExporterData]):
         self,
         stories: list[tmt.base.core.Story],
         keys: Optional[list[str]] = None,
-        template: Optional[Path] = None,
-        include_title: bool = True,
-        **kwargs: Any,
     ) -> str:
         return '\n\n'.join(
             [
@@ -114,7 +116,6 @@ class TemplateExporter(tmt.export.ExportPlugin[TemplateExporterData]):
                     default_template_filename='default-story.j2',
                     keys=keys,
                     STORY=story,
-                    INCLUDE_TITLE=include_title,
                 )
                 for story in stories
             ]

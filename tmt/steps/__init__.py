@@ -2059,6 +2059,7 @@ class BasePlugin(
                 + '\n'.join(method.describe for method in cls.methods())
             ),
             cls._base_command_options,
+            allow_other_subcommands=True,
             likely_subcommands=tmt.steps.STEPS + tmt.steps.ACTIONS + ['tests', 'plans'],
             on_invoke=on_invoke,
         )
