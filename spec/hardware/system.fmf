@@ -21,8 +21,7 @@ description: |
            numa-nodes: 2|">= 2"
 
            # Boolean, whether the system must boot with Secure Boot
-           # enabled. The value is interpreted by the plugin and its
-           # backing infrastructure, and not all plugins will support it.
+           # enabled.
            secure-boot: true|false
 
            # System management controller
@@ -49,7 +48,7 @@ description: |
            type: "Machine"
 
     .. versionadded:: 1.82
-       ``system.secure-boot`` (not yet supported by any provisioner plugin)
+       ``system.secure-boot``
 
     .. versionchanged:: 1.46
        added ``management-controller`` specification
