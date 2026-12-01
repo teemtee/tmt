@@ -12,6 +12,14 @@ from tmt.steps.prepare.artifact.providers.koji import (
     KojiNvr,
     KojiTask,
 )
+from tmt.utils.hints import register_hint
+
+register_hint(
+    'artifact-provider/brew',
+    """
+The ``brewkoji`` package is required by tmt for Koji artifact integration.
+""",
+)
 
 
 class BrewArtifactProvider(KojiArtifactProvider):
@@ -31,6 +39,7 @@ class BrewArtifactProvider(KojiArtifactProvider):
     """
 
     profile = "brew"
+    _import_hint = "artifact-provider/brew"
 
     @cached_property
     def build_provider(self) -> Optional['BrewBuild']:

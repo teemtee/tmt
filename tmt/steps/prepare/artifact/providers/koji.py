@@ -20,6 +20,8 @@ from tmt.steps.prepare.artifact.providers import (
     ArtifactProviderId,
     provides_artifact_provider,
 )
+from tmt.utils import PrepareError
+from tmt.utils.hints import print_hints
 
 koji: Optional[types.ModuleType] = None
 
@@ -29,16 +31,7 @@ ClientSession: Any
 tmt.utils.hints.register_hint(
     'artifact-provider/koji',
     """
-The ``koji`` Python package is required by tmt for Koji integration.
-
-To quickly test Koji presence, you can try running:
-
-    python -c 'import koji'
-
-* Users who installed tmt from PyPI should install the ``koji`` package
-  via ``pip install koji``. On Fedora/RHEL systems, ``python3-gssapi``
-  must be installed first to allow ``pip`` to build and use the required
-  GSSAPI bindings.
+The ``koji`` package is required by tmt for Koji artifact integration.
 """,
 )
 
@@ -50,8 +43,6 @@ def import_koji(logger: tmt.log.Logger) -> None:
         import koji
         from koji import ClientSession
     except ImportError as error:
-        from tmt.utils.hints import print_hints
-
         print_hints('artifact-provider/koji', logger=logger)
 
         raise tmt.utils.GeneralError("Could not import koji package.") from error
@@ -83,6 +74,8 @@ class KojiArtifactProvider(ArtifactProvider):
     # TODO: Expose the koji profile to be used better
     #: Koji profile that defines how to connect to the koji instance
     profile: ClassVar[str] = "koji"
+    #: The registered hint to display if the import or profile read fails
+    _import_hint: ClassVar[str] = "artifact-provider/koji"
 
     _session: "ClientSession" = simple_field(init=False)
 
@@ -126,7 +119,12 @@ class KojiArtifactProvider(ArtifactProvider):
         Also :py:attr:`_top_url` and :py:attr:`_api_url` being the base URL for the Koji instance.
         """
         import_koji(self.logger)
-        config = koji.read_config(self.profile)  # type: ignore[union-attr]
+        try:
+            config = koji.read_config(self.profile)  # type: ignore[union-attr]
+        except koji.ConfigurationError as error:  # type: ignore[union-attr]
+            print_hints(self._import_hint, logger=self.logger)
+            raise PrepareError(f"Could not import the koji profile {self.profile}.") from error
+
         self._api_url = api_url or config.get("server")
         self._top_url = top_url or config.get("topurl")
 
