@@ -1,23 +1,37 @@
 from typing import Optional
 
 import tmt.base.core
+import tmt.container
 import tmt.export
 import tmt.export.template
 from tmt.utils import Path
 
 
-class RestructuredExportData(tmt.export.ExportPluginData):
-    template: Optional[Path] = None
-    include_title: bool = True
+@tmt.container.container
+class RestructuredExporterData(tmt.export.ExportPluginData):
+    template: Optional[Path] = tmt.container.field(
+        option='--template',
+        default=None,
+        metavar='PATH',
+        help='Path to the template to render',
+        normalize=tmt.utils.normalize_path,
+    )
+
+    include_title: bool = tmt.container.field(
+        option='--include-title/--no-include-title',
+        default=True,
+        is_flag=True,
+        help='Include object title in the rendered document.',
+    )
 
 
 @tmt.base.core.Story.provides_export('rst')
-class RestructuredExporter(tmt.export.ExportPlugin[RestructuredExportData]):
+class RestructuredExporter(tmt.export.ExportPlugin[RestructuredExporterData]):
     """
     Export objects as Restructured Text documents.
     """
 
-    _data_class = RestructuredExportData
+    _data_class = RestructuredExporterData
 
     def export_story(
         self,

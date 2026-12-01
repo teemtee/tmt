@@ -14,7 +14,7 @@ from tmt.cli._root import (
     stories,
     tests,
 )
-from tmt.export import ExportableT
+from tmt.export import ExportableT, Exporter
 from tmt.log import Logger
 from tmt.options import (
     create_method_dispatcher_command,
@@ -42,12 +42,16 @@ _BASE_EXPORT_COMMAND_OPTIONS: Sequence[tmt.options.ClickOptionDecoratorType] = [
 
 
 def _export_fmf_ids(
-    context: 'tmt.cli.Context', how: str, load_objects: Callable[[], Sequence[tmt.base.Core]]
+    context: 'tmt.cli.Context',
+    how: str,
+    exporter: Exporter,
+    load_objects: Callable[[], Sequence[tmt.base.Core]],
 ) -> None:
     context.obj.print(
         tmt.base.core.FmfId.export_collection(
             collection=[obj.fmf_id for obj in load_objects()],
             format=how,
+            exporter=exporter,
             logger=context.obj.logger,
         )
     )
@@ -57,6 +61,7 @@ def _export_objects(
     context: 'tmt.cli.Context',
     how: str,
     object_class: type[ExportableT],
+    exporter: Exporter,
     load_objects: Callable[[], list[ExportableT]],
     apply_policy: Optional[Callable[[Policy, list[ExportableT], Logger], None]] = None,
     policy_files: Sequence[Path] = (),
@@ -73,7 +78,9 @@ def _export_objects(
             apply_policy(policy, objects, context.obj.logger)
 
     context.obj.print(
-        object_class.export_collection(collection=objects, format=how, logger=context.obj.logger)
+        object_class.export_collection(
+            collection=objects, format=how, exporter=exporter, logger=context.obj.logger
+        )
     )
 
 
@@ -97,8 +104,14 @@ def _create_export_command(
         if issubclass(exportable, tmt.base.Core):
             exportable.store_cli_invocation(context)
 
+        exporter = exportable._get_exporter(
+            format=how,
+            invocation=tmt.cli.CliInvocation.from_context(context),
+            logger=context.obj.logger,
+        )
+
         if fmf_id:
-            _export_fmf_ids(context, how, lambda: context.obj.tree.tests())
+            _export_fmf_ids(context, how, exporter, lambda: context.obj.tree.tests())
 
             return
 
@@ -107,6 +120,7 @@ def _create_export_command(
                 context,
                 how,
                 exportable,
+                exporter,
                 # ignore[arg-type,return-value]: `ExportableT` and `Exportable`
                 # are self-referencing, and mypy can't infer things correctly.
                 lambda: context.obj.tree.tests(),  # type: ignore[arg-type,return-value]
@@ -127,6 +141,7 @@ def _create_export_command(
                 context,
                 how,
                 exportable,
+                exporter,
                 # ignore[arg-type,return-value]: `ExportableT` and `Exportable`
                 # are self-referencing, and mypy can't infer things correctly.
                 lambda: context.obj.tree.plans(),  # type: ignore[arg-type,return-value]
@@ -173,6 +188,7 @@ def _create_export_command(
                 context,
                 how,
                 exportable,
+                exporter,
                 _load_stories,  # type: ignore[arg-type]
                 # TODO: implement policy for stories, then we can turn
                 # this into `lambda` & drop the `Optional` trait from

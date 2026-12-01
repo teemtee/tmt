@@ -727,6 +727,7 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
         tmt.export.bz_set_coverage(verifies_bug_ids, nitrate_case.id, NITRATE_TRACKER_ID)
 
 
+@tmt.container.container
 class NitrateExporterData(tmt.export.ExportPluginData):
     bugzilla: bool = tmt.container.field(
         option='--bugzilla/--no-bugzilla',

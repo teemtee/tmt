@@ -719,6 +719,7 @@ def create_method_dispatcher_class(
     method_map: dict[str, click.core.Command],
     likely_subcommands: Optional[Sequence[str]] = None,
     default_method: Optional[tuple[Method[Any], click.core.Command]] = None,
+    consume_everything: bool = False,
 ) -> type[click.Command]:
     """
     Create special command to dispatch different commands based on an option.
@@ -826,7 +827,8 @@ def create_method_dispatcher_class(
                             f"Unable to parse command line, left with unexpected argument '{arg}'."
                         )
 
-                    return None
+                    if not consume_everything:
+                        return None
 
                 return None
 
@@ -957,6 +959,7 @@ def create_method_dispatcher_command(
     owner: str,
     dispatcher_usage: str,
     base_options: Optional[Sequence[ClickOptionDecoratorType]] = None,
+    allow_other_subcommands: bool = False,
     likely_subcommands: Optional[Sequence[str]] = None,
     on_invoke: Optional[OnInvokeCallback] = None,
     default_method: Optional[Method[Any]] = None,
@@ -1054,7 +1057,10 @@ def create_method_dispatcher_command(
 
     # Now when we have all commands, we can create the dispatcher command.
     dispatcher_command_class = create_method_dispatcher_class(
-        method_map, likely_subcommands=likely_subcommands, default_method=default_method_entry
+        method_map,
+        likely_subcommands=likely_subcommands,
+        default_method=default_method_entry,
+        consume_everything=not allow_other_subcommands,
     )
 
     return _create_base_command(
