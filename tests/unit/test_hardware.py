@@ -257,6 +257,7 @@ FULL_HARDWARE_REQUIREMENTS = """
         model: 79
         model-name: "~ PowerEdge R750"
         numa-nodes: "< 4"
+        secure-boot: true
         type: "!= Machine"
     tpm:
         version: "2.0"
@@ -363,6 +364,7 @@ def test_parse_maximal_constraint() -> None:
         - system.model: == 79
         - system.model-name: ~ PowerEdge R750
         - system.numa-nodes: < 4
+        - system.secure-boot: == True
         - system.type: '!= Machine'
         - system.vendor: == 16700
         - system.vendor-name: ~ Dell.*

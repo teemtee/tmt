@@ -295,6 +295,7 @@ _REQUIREMENT_PARSERS: list[Union[CustomParser[Any], SLP[Any], DLP[Any], IDLP[Any
     *generate_device_parsers(device_prefix='system', include_driver=False, include_device=False),
     DLP('system.model', INTEGER_CONSTRAINT_FACTORY),
     DLP('system.numa-nodes', INTEGER_CONSTRAINT_FACTORY),
+    DLP('system.secure-boot', FLAG_CONSTRAINT_FACTORY),
     DLP('system.model-name', TEXT_CONSTRAINT_FACTORY),
     DLP('system.type', TEXT_CONSTRAINT_FACTORY),
     # tpm

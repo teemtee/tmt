@@ -98,6 +98,7 @@ def test_maximal_constraint(root_logger: Logger) -> None:
             {'system': {'numanodes': {'_op': '<', '_value': '4'}}},
             {},
             {},
+            {},
             {'system': {'vendor': {'_op': 'like', '_value': 'Dell%'}}},
             {'key_value': {'_key': 'TPM', '_op': '==', '_value': '2.0'}},
             {},

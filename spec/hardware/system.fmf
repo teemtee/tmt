@@ -20,6 +20,11 @@ description: |
            # Integer or string, required number of NUMA nodes.
            numa-nodes: 2|">= 2"
 
+           # Boolean, whether the system must boot with Secure Boot
+           # enabled. The value is interpreted by the plugin and its
+           # backing infrastructure, and not all plugins will support it.
+           secure-boot: true|false
+
            # System management controller
            management-controller:
 
@@ -42,6 +47,9 @@ description: |
            # plugin and its backing infrastructure, and not all plugins
            # will support the same set of system types.
            type: "Machine"
+
+    .. versionadded:: 1.82
+       ``system.secure-boot`` (not yet supported by any provisioner plugin)
 
     .. versionchanged:: 1.46
        added ``management-controller`` specification
@@ -75,6 +83,11 @@ example:
     system:
         vendor-name: "~ HPE"
         numa-nodes: ">= 4"
+
+  - |
+    # Require a system which boots with Secure Boot enabled
+    system:
+        secure-boot: true
 
   - |
     # Select any system with available Intelligent Platform Management Interface (IPMI).

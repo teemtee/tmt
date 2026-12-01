@@ -1,0 +1,5 @@
+description: |
+    Introduced the :tmt:story:`/spec/hardware/system` hardware requirement
+    ``system.secure-boot`` to specify whether a guest must boot with
+    Secure Boot enabled. The requirement is not yet supported by any
+    provisioner plugin.
