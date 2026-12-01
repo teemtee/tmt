@@ -85,7 +85,7 @@ rlJournalStart
             rlAssertNotGrep "ansible_port:" $rlRun_LOG
             rlAssertNotGrep "ansible_user:" $rlRun_LOG
             rlAssertNotGrep "custom_var:" $rlRun_LOG
-            rlRun -s "yq -e '.all.hosts.\"orpahn-host\".tmt_env' $inventory_file" 0 "Get local guest environments"
+            rlRun -s "yq -e '.all.hosts.\"orphan-host\".tmt_env' $inventory_file" 0 "Get local guest environments"
             rlAssertGrep "COMMON_VAR: value1" $rlRun_LOG
             rlAssertNotGrep "CUSTOM_VAR:" $rlRun_LOG
 
