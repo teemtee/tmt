@@ -94,7 +94,7 @@ def _create_export_command(
         fmf_id: bool = False,
         **kwargs: Any,
     ) -> None:
-        if isinstance(exportable, tmt.base.Core):
+        if issubclass(exportable, tmt.base.Core):
             exportable.store_cli_invocation(context)
 
         if fmf_id:
@@ -192,13 +192,17 @@ def _create_export_command(
         # the type allows `**kwargs` only. That's fine, but mypy cannot
         # verify that.
         on_invoke=on_invoke,  # type: ignore[arg-type]
+        default_method=exportable._export_plugin_registry.get_plugin('yaml'),
+        strict_choices=True,
     )
 
     return add_options_to_command(command, [])
 
 
 tests.add_command(_create_export_command(tmt.base.core.Test))
-plans.add_command(_create_export_command(tmt.base.plan.Plan))
+plans.add_command(
+    _create_export_command(tmt.base.plan.Plan, extra_options=tmt.options.ENVIRONMENT_OPTIONS)
+)
 stories.add_command(
     _create_export_command(
         tmt.base.core.Story, extra_options=tmt.options.STORY_FLAGS_FILTER_OPTIONS
