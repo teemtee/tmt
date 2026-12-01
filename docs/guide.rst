@@ -550,73 +550,6 @@ to refresh config to the latest version.
 
 __ https://pre-commit.com/#install
 
-.. _working-with-stories:
-
-Working with Stories
-------------------------------------------------------------------
-
-The stories introduced in the :ref:`story-metadata` section are
-not just a piece of documentation. Once your project collects a
-couple of them, tmt can help you to navigate the whole set and
-watch how the implementation progresses.
-
-New stories are created just like tests and plans, see
-:ref:`create` for the available templates. Use ``tmt story ls``
-to list the story names and ``tmt story show`` to inspect the
-details:
-
-.. code-block:: shell
-
-    tmt story ls
-    tmt story show
-
-Both commands accept a regular expression to narrow down the
-selection. Use the single dot notation to pick only the stories
-under the current working directory:
-
-.. code-block:: shell
-
-    tmt story ls cli
-    tmt story show .
-
-Every story can track whether it has been implemented, verified
-by tests and documented. This allows you to select stories by the
-state they are in, which is handy when looking for the work which
-still needs to be done:
-
-.. code-block:: shell
-
-    # Stories not covered by tests yet
-    tmt story ls --unverified
-
-    # Stories still waiting for documentation
-    tmt story ls --undocumented
-
-To see the whole picture at once, the ``tmt story coverage``
-command summarizes the implementation, test and documentation
-status across all stories, optionally narrowed down by a regular
-expression:
-
-.. code-block:: shell
-
-    $ tmt story coverage cli/story
-    code test docs story
-    done todo done /stories/cli/story/coverage/code
-    done todo done /stories/cli/story/coverage/docs
-    done todo done /stories/cli/story/coverage/overview
-    done todo done /stories/cli/story/coverage/test
-    done todo done /stories/cli/story/create
-    todo todo todo /stories/cli/story/export/html
-    done todo todo /stories/cli/story/export/rst
-    done todo done /stories/cli/story/filter
-    done done done /stories/cli/story/ls
-    done todo done /stories/cli/story/show
-     90%  10%  80% from 10 stories
-
-See the :tmt:story:`story command reference </stories/cli/story>`
-for the full set of coverage filters and the rest of the available
-options.
-
 .. _inheritance:
 
 Inheritance
@@ -846,56 +779,6 @@ locations without any change to the resulting `fmf` tree:
 
 This gives you a nice flexibility to extend the metadata when and
 where needed as your project organically grows.
-
-
-.. _link-issues:
-
-Link Issues
-------------------------------------------------------------------
-
-You can link issues to the test or plan that covers it. This can
-be done either directly during creation of a new test or plan, or
-later using the ``tmt link`` command:
-
-.. code-block:: shell
-
-    tmt link --link verifies:https://issues.redhat.com/browse/YOUR-ISSUE tests/core/smoke
-
-In order to enable this feature, create a configuration file
-``.config/tmt/link.fmf`` and define an ``issue-tracker`` section
-there. Once the configuration is present, it enables the linking
-on its own, no further action is needed. The section should have
-the following format:
-
-.. code-block:: yaml
-
-    issue-tracker:
-      - type: jira
-        url: https://redhat.atlassian.net
-        tmt-web-url: https://tmt.testing-farm.io/
-        email: <EMAIL_ADDRESS_USED_FOR_LOGIN>
-        token: <YOUR_PERSONAL_JIRA_TOKEN>
-
-The ``type`` key specifies the type of the issue tracking service
-you want to link to (so far only Jira is supported). The ``url``
-is the URL of said service. The ``tmt-web-url`` is the URL of the
-service that presents tmt metadata in a human-readable form. The
-``token`` is a personal token that is used to authenticate the
-user. How to obtain this token is described `here
-<https://support.atlassian.com/atlassian-account/docs/
-manage-api-tokens-for-your-atlassian-account/#Create-an-API-token>`_
-(please note that this can vary if you use custom Jira instance).
-
-Once the link is attached to the respective Jira, clicking on it
-will take you to the tmt web service with test or plan details.
-Here's an example `test`__ and `plan`__. It is also possible to
-reference both `test and plan`__ in a single link.
-
-__ https://tmt.testing-farm.io/?test-url=https%3A%2F%2Fgithub.com%2Fteemtee%2Ftmt.git&test-name=%2Ftests%2Fcore%2Fescaping&test-ref=main
-__ https://tmt.testing-farm.io/?plan-url=https%3A%2F%2Fgithub.com%2Fteemtee%2Ftmt.git&plan-name=%2Fplans%2Ffeatures%2Fcore&plan-ref=main
-__ https://tmt.testing-farm.io/?test-url=https%3A%2F%2Fgithub.com%2Fteemtee%2Ftmt.git&test-name=%2Ftests%2Fcore%2Flink&test-ref=main&plan-url=https%3A%2F%2Fgithub.com%2Fteemtee%2Ftmt.git&plan-name=%2Fplans%2Ffeatures%2Fcore&plan-ref=main
-
-.. versionadded:: 1.37
 
 
 .. _import-tests:
@@ -1557,6 +1440,144 @@ Its value can be either a single rule or a list of rules.
 
 .. include:: guide/execute-tests.inc.rst
 
+
+
+.. _track-coverage:
+
+Track Coverage
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Writing tests and plans is just one part of the job. It is
+equally important to know what is already covered and what
+still needs attention. In this chapter we will
+:ref:`explore-stories` to see what has been proposed, check the
+:ref:`story-coverage` to find the remaining gaps and
+:ref:`link-issues` with the tests and plans which verify them.
+
+
+.. _explore-stories:
+
+Explore Stories
+------------------------------------------------------------------
+
+The stories introduced in the :ref:`story-metadata` section are
+not just a piece of documentation. Once your project collects a
+couple of them, tmt can help you to navigate the whole set and
+watch how the implementation progresses.
+
+New stories are created just like tests and plans, see
+:ref:`create` for the available templates. Use ``tmt story ls``
+to list the story names and ``tmt story show`` to inspect the
+details:
+
+.. code-block:: shell
+
+    tmt story ls
+    tmt story show
+
+Both commands accept a regular expression to narrow down the
+selection. Use the single dot notation to pick only the stories
+under the current working directory:
+
+.. code-block:: shell
+
+    tmt story ls cli
+    tmt story show .
+
+Every story can track whether it has been implemented, verified
+by tests and documented. This allows you to select stories by the
+state they are in, which is handy when looking for the work which
+still needs to be done:
+
+.. code-block:: shell
+
+    # Stories not covered by tests yet
+    tmt story ls --unverified
+
+    # Stories still waiting for documentation
+    tmt story ls --undocumented
+
+
+.. _story-coverage:
+
+Story Coverage
+------------------------------------------------------------------
+
+Filtering tells you which stories are in a given state. To see
+the whole picture at once, the ``tmt story coverage`` command
+summarizes the implementation, test and documentation status
+across all stories, optionally narrowed down by a regular
+expression:
+
+.. code-block:: shell
+
+    $ tmt story coverage cli/story
+    code test docs story
+    done todo done /stories/cli/story/coverage/code
+    done todo done /stories/cli/story/coverage/docs
+    done todo done /stories/cli/story/coverage/overview
+    done todo done /stories/cli/story/coverage/test
+    done todo done /stories/cli/story/create
+    todo todo todo /stories/cli/story/export/html
+    done todo todo /stories/cli/story/export/rst
+    done todo done /stories/cli/story/filter
+    done done done /stories/cli/story/ls
+    done todo done /stories/cli/story/show
+     90%  10%  80% from 10 stories
+
+See the :tmt:story:`story command reference </stories/cli/story>`
+for the full set of coverage filters and the rest of the available
+options.
+
+
+.. _link-issues:
+
+Link Issues
+------------------------------------------------------------------
+
+You can link issues to the test or plan that covers it. This can
+be done either directly during creation of a new test or plan, or
+later using the ``tmt link`` command:
+
+.. code-block:: shell
+
+    tmt link --link verifies:https://issues.redhat.com/browse/YOUR-ISSUE tests/core/smoke
+
+In order to enable this feature, create a configuration file
+``.config/tmt/link.fmf`` and define an ``issue-tracker`` section
+there. Once the configuration is present, it enables the linking
+on its own, no further action is needed. The section should have
+the following format:
+
+.. code-block:: yaml
+
+    issue-tracker:
+      - type: jira
+        url: https://redhat.atlassian.net
+        tmt-web-url: https://tmt.testing-farm.io/
+        email: <EMAIL_ADDRESS_USED_FOR_LOGIN>
+        token: <YOUR_PERSONAL_JIRA_TOKEN>
+
+The ``type`` key specifies the type of the issue tracking service
+you want to link to (so far only Jira is supported). The ``url``
+is the URL of said service. The ``tmt-web-url`` is the URL of the
+service that presents tmt metadata in a human-readable form. The
+``token`` is a personal token that is used to authenticate the
+user. How to obtain this token is described `here
+<https://support.atlassian.com/atlassian-account/docs/
+manage-api-tokens-for-your-atlassian-account/#Create-an-API-token>`_
+(please note that this can vary if you use custom Jira instance).
+
+Once the link is attached to the respective Jira, clicking on it
+will take you to the tmt web service with test or plan details.
+Here's an example `test`__ and `plan`__. It is also possible to
+reference both `test and plan`__ in a single link.
+
+__ https://tmt.testing-farm.io/?test-url=https%3A%2F%2Fgithub.com%2Fteemtee%2Ftmt.git&test-name=%2Ftests%2Fcore%2Fescaping&test-ref=main
+__ https://tmt.testing-farm.io/?plan-url=https%3A%2F%2Fgithub.com%2Fteemtee%2Ftmt.git&plan-name=%2Fplans%2Ffeatures%2Fcore&plan-ref=main
+__ https://tmt.testing-farm.io/?test-url=https%3A%2F%2Fgithub.com%2Fteemtee%2Ftmt.git&test-name=%2Ftests%2Fcore%2Flink&test-ref=main&plan-url=https%3A%2F%2Fgithub.com%2Fteemtee%2Ftmt.git&plan-name=%2Fplans%2Ffeatures%2Fcore&plan-ref=main
+
+.. versionadded:: 1.37
 
 
 .. _multihost-testing:
