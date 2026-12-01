@@ -1,0 +1,10 @@
+description: |
+    ``tmt * export`` commands change how the format-specific options
+    are accepted:
+
+    * the ``tmt * export`` commands no longer accept plugin-specific
+      options, pass such options after selecting the format via ``--how``:
+      ``tmt test export --template foo.txt.j2`` becomes
+      ``tmt test export --how template --template foo.txt.j2``
+    * ``--format`` option, deprecated since tmt 1.21.0, is no longer
+      supported.
