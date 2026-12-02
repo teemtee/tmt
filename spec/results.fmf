@@ -61,10 +61,10 @@ description: |
          some-id: foo
          another-id: bar
 
-       # String, when the test started, in an ISO 8601 format.
+       # String, when the test started, as an ISO 8601 date and time of day.
        start-time: "yyyy-mm-ddThh:mm:ss.mmmmm+ZZ:ZZ"
 
-       # String, when the test finished, in an ISO 8601 format.
+       # String, when the test finished, as an ISO 8601 date and time of day.
        end-time: "yyyy-mm-ddThh:mm:ss.mmmmm+ZZ:ZZ"
 
        # String, how long did the test run.
@@ -116,10 +116,10 @@ description: |
             - path/to/check/log2.log
               ...
 
-          # String, when the check started, in an ISO 8601 format.
+          # String, when the check started, as an ISO 8601 date and time of day.
           start-time: "yyyy-mm-ddThh:mm:ss.mmmmm+ZZ:ZZ"
 
-          # String, when the check finished, in an ISO 8601 format.
+          # String, when the check finished, as an ISO 8601 date and time of day.
           end-time: "yyyy-mm-ddThh:mm:ss.mmmmm+ZZ:ZZ"
 
           # String, how long did the check run.
@@ -155,10 +155,10 @@ description: |
             - path/to/subresult/log2.log
               ...
 
-          # String, when the subtest started, in an ISO 8601 format.
+          # String, when the subtest started, as an ISO 8601 date and time of day.
           start-time: "yyyy-mm-ddThh:mm:ss.mmmmm+ZZ:ZZ"
 
-          # String, when the subtest finished, in an ISO 8601 format.
+          # String, when the subtest finished, as an ISO 8601 date and time of day.
           end-time: "yyyy-mm-ddThh:mm:ss.mmmmm+ZZ:ZZ"
 
           # String, how long did the subtest run.
@@ -226,6 +226,15 @@ description: |
 
     The first ``log`` item is considered to be the "main" log, presented
     to the user by default.
+
+    Both ``start-time`` and ``end-time`` require a full date and
+    ``hh:mm:ss`` time of day; bare dates, bare times, missing seconds,
+    and sub-minute UTC offsets are rejected. Fractional seconds and a
+    ``Z``, ``+hh:mm``, or ``-hh:mm`` UTC offset (with or without ``:``)
+    are optional on input, and a value without an offset is read as
+    UTC. When saving results, tmt always writes the UTC offset and
+    writes 6-digit microseconds only when non-zero. Elapsed time
+    belongs in ``duration``.
 
     The ``serial-number``, ``guest`` and ``fmf-id`` keys, if present in the
     custom results file, will be overwritten by tmt during their import after
