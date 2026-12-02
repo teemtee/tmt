@@ -1810,12 +1810,15 @@ class StepWithQueue(Step, Generic[StepDataT, PluginReturnValueT]):
                 )
 
 
+@container
 class StepMethod(Method[tmt.plugins.RegisterableT]):
     """
     Offers a selectable "method" of functionality - usually via ``how`` key/option.
     """
 
-    order: int = 50
+    #: The default order of this method in the context of its parent object,
+    # like step.
+    order: int = PHASE_ORDER_DEFAULT
 
 
 def provides_method(
