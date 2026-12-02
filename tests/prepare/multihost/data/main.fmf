@@ -44,6 +44,8 @@
     adjust:
       - when: provision_how == virtual
         prepare+:
+          # Keep this shell step separate because prepare/ansible does not expose
+          # TMT_TOPOLOGY_BASH yet; see #5364.
           - how: shell
             script: source "$TMT_TOPOLOGY_BASH"; printf '%s\n' "${TMT_GUEST[name]}" > /tmp/tmt-ansible-guest
           - how: ansible
