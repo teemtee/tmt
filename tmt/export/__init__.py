@@ -232,19 +232,25 @@ class ExportPluginData(
 ):
     how: str = tmt.container.field()
 
-    is_dry_run: bool = tmt.container.field(default=False)
+    dry: bool = tmt.container.field(default=False)
 
     @classmethod
     def from_cli_invocation(
         cls, invocation: 'tmt.cli.CliInvocation', logger: tmt.log.Logger
     ) -> Self:
+        # Construct the export plugin data instance only from keys it
+        # can accept. The invocation may contain way more options that
+        # are not owned by the plugin itself.
+        # https://github.com/teemtee/tmt/issues/5380 might change something
+        # around here.
         kwargs: dict[str, Any] = {
             key: invocation.options[key]
             for key in container_keys(cls)
             if key in invocation.options
         }
 
-        kwargs['is_dry_run'] = invocation.options.get('dry', False)
+        how = kwargs.get('how')
+        assert isinstance(how, str)  # narrow type
 
         data = cls(how=cast(dict[str, str], kwargs)['how'])
         data._load_keys(kwargs, cls.__name__, logger)

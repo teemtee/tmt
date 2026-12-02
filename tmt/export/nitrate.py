@@ -484,7 +484,7 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
                 )
                 assert test.path is not None  # narrow type
                 category = get_category(test.node.root / test.path.unrooted())
-                if not exporter_data.is_dry_run:
+                if not exporter_data.dry:
                     nitrate_case = create_nitrate_case(extra_summary, category)
                 else:
                     echo(style(f"Test case '{extra_summary}' created.", fg='blue'))
@@ -492,7 +492,7 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
             # Either newly created or duplicate with missing extra-nitrate
             if nitrate_case:
                 echo(style("Append the nitrate test case id.", fg='green'))
-                if not exporter_data.is_dry_run:
+                if not exporter_data.dry:
                     with test.node as data:
                         data["extra-nitrate"] = nitrate_case.identifier
         else:
@@ -519,19 +519,19 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
         )
     except ConvertError:
         summary = test.name
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         nitrate_case.summary = summary
     echo(style('summary: ', fg='green') + summary)
 
     # Script
     if test.node.get('extra-task'):
-        if not exporter_data.is_dry_run:
+        if not exporter_data.dry:
             nitrate_case.script = test.node.get('extra-task')
         echo(style('script: ', fg='green') + test.node.get('extra-task'))
 
     # Components and General plan
     # First remove any components that are already there
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         nitrate_case.components.clear()
     # Only these general plans should stay
     expected_general_plans = set()
@@ -541,7 +541,7 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
         for component in test.component:
             try:
                 nitrate_component = nitrate.Component(name=component, product=DEFAULT_PRODUCT.id)
-                if not exporter_data.is_dry_run:
+                if not exporter_data.dry:
                     nitrate_case.components.add(nitrate_component)
             except nitrate.xmlrpc_driver.NitrateError as error:
                 log.debug(error)
@@ -551,12 +551,10 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
                     general_plan = find_general_plan(component)
                     expected_general_plans.add(general_plan)
                     echo(style(f"Linked to general plan '{general_plan}'.", fg='magenta'))
-                    if not exporter_data.is_dry_run:
+                    if not exporter_data.dry:
                         nitrate_case.testplans.add(general_plan)
                     if exporter_data.link_runs:
-                        add_to_nitrate_runs(
-                            nitrate_case, general_plan, test, exporter_data.is_dry_run
-                        )
+                        add_to_nitrate_runs(nitrate_case, general_plan, test, exporter_data.dry)
                 except nitrate.NitrateError as error:
                     log.debug(error)
                     echo(style(f"Failed to find general test plan for '{component}'.", fg='red'))
@@ -566,7 +564,7 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
         for nitrate_plan in list(nitrate_case.testplans):
             if nitrate_plan.type.name == "General" and nitrate_plan not in expected_general_plans:
                 echo(style(f"Removed general plan '{nitrate_plan}'.", fg='red'))
-                if not exporter_data.is_dry_run:
+                if not exporter_data.dry:
                     nitrate_case.testplans.remove(nitrate_plan)
 
     # Tags
@@ -575,7 +573,7 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
         test.tag.append(f"Tier{test.tier}")
     # Add special fmf-export tag
     test.tag.append('fmf-export')
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         nitrate_case.tags.clear()
         nitrate_case.tags.add([nitrate.Tag(tag) for tag in test.tag])
     echo(style('tags: ', fg='green') + ' '.join(set(test.tag)))
@@ -587,7 +585,7 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
             email_address = email.utils.parseaddr(test.contact[0])[1]
             nitrate_user = nitrate.User(email_address)
             nitrate_user._fetch()  # To check that user exists
-            if not exporter_data.is_dry_run:
+            if not exporter_data.dry:
                 nitrate_case.tester = nitrate_user
             echo(style('default tester: ', fg='green') + email_address)
         except nitrate.NitrateError as error:
@@ -595,12 +593,12 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
             raise ConvertError("Nitrate issue encountered.") from error
 
     # Duration
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         nitrate_case.time = test.duration
     echo(style('estimated time: ', fg='green') + test.duration)
 
     # Manual
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         nitrate_case.automated = not test.manual
     echo(style('automated: ', fg='green') + ['auto', 'manual'][test.manual])
 
@@ -608,12 +606,12 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
     current_status = nitrate_case.status if nitrate_case else nitrate.CaseStatus('CONFIRMED')
     # Enable enabled tests
     if enabled_somewhere(test):
-        if not exporter_data.is_dry_run:
+        if not exporter_data.dry:
             nitrate_case.status = nitrate.CaseStatus('CONFIRMED')
         echo(style('status: ', fg='green') + 'CONFIRMED')
     # Disable disabled tests which are CONFIRMED
     elif current_status == nitrate.CaseStatus('CONFIRMED'):
-        if not exporter_data.is_dry_run:
+        if not exporter_data.dry:
             nitrate_case.status = nitrate.CaseStatus('DISABLED')
         echo(style('status: ', fg='green') + 'DISABLED')
     # Keep disabled tests in their states
@@ -623,13 +621,13 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
     # Environment
     if test.environment:
         environment = ' '.join(test.environment.to_shell())
-        if not exporter_data.is_dry_run:
+        if not exporter_data.dry:
             nitrate_case.arguments = environment
         echo(style('arguments: ', fg='green') + environment)
     else:
         # FIXME unable clear to set empty arguments
         # (possibly error in xmlrpc, BZ#1805687)
-        if not exporter_data.is_dry_run:
+        if not exporter_data.dry:
             nitrate_case.arguments = ' '
         echo(style('arguments: ', fg='green') + "' '")
 
@@ -663,23 +661,21 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
         echo(style('Add migration warning to the test case notes.', fg='green'))
 
     # ID
-    uuid = tmt.identifier.add_uuid_if_not_defined(
-        test.node, exporter_data.is_dry_run, test._logger
-    )
+    uuid = tmt.identifier.add_uuid_if_not_defined(test.node, exporter_data.dry, test._logger)
     if not uuid:
         uuid = test.node.get(tmt.identifier.ID_KEY)
     struct_field.set(tmt.identifier.ID_KEY, uuid)
     echo(style(f"Append the ID {uuid}.", fg='green'))
 
     # Saving case.notes with edited StructField
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         nitrate_case.notes = struct_field.save()
 
     # Export manual test instructions from *.md file to nitrate as html
     md_path = return_markdown_file()
     if md_path and md_path.exists():
         step, expect, setup, cleanup = convert_manual_to_nitrate(md_path)
-        if not exporter_data.is_dry_run:
+        if not exporter_data.dry:
             nitrate.User()._server.TestCase.store_text(
                 nitrate_case.id, step, expect, setup, cleanup
             )
@@ -709,11 +705,11 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
             style('Verifies bugs: ', fg='green') + ', '.join([f"BZ#{b}" for b in verifies_bug_ids])
         )
     for bug_id in verifies_bug_ids:
-        if not exporter_data.is_dry_run:
+        if not exporter_data.dry:
             nitrate_case.bugs.add(nitrate.Bug(bug=int(bug_id)))
 
     # Update nitrate test case
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         nitrate_case.update()
         echo(
             style(
@@ -723,7 +719,7 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
         )
 
     # Optionally link Bugzilla to Nitrate case
-    if exporter_data.bugzilla and verifies_bug_ids and not exporter_data.is_dry_run:
+    if exporter_data.bugzilla and verifies_bug_ids and not exporter_data.dry:
         tmt.export.bz_set_coverage(verifies_bug_ids, nitrate_case.id, NITRATE_TRACKER_ID)
 
 
