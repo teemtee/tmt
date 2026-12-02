@@ -25,7 +25,6 @@ rlJournalStart
             rlRun -s "tmt run -i $run --scratch -vvv --all \
                 provision -h $PROVISION_HOW --image $image" \
                 0 "Run tmt with artifact providers"
-            rlAssertGrep "cmd: createrepo" $rlRun_LOG
             rlAssertGrep "stdout: \\[custom-artifact-repo\\]" $rlRun_LOG
             rlAssertGrep "cmd: createrepo" $rlRun_LOG
             rlAssertGrep "stdout: package bar is not installed" $rlRun_LOG

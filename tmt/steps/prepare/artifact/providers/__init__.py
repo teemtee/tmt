@@ -229,7 +229,7 @@ class ArtifactProvider(ABC):
 
     def enumerate_artifacts(self, guest: Guest, repository: 'Repository') -> None:
         """
-        Enumerate artifacts from repositories returned by :py:meth:`get_repositories`
+        Enumerate artifacts from a specific repository
         and populate :py:attr:`_artifacts`. Call this after repositories are installed.
 
         For repository providers only. Does not include artifacts contributed to
