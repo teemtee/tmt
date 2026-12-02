@@ -15,7 +15,7 @@ discover:
             virtualization:
                 is-supported: true
             memory: '>= 8 GB'
-        memory: '>= 4 GB'
+        memory: '4 GB'
 
 /hardware-only:
     provision:
