@@ -736,6 +736,9 @@ def create_method_dispatcher_class(
         method, assuming new subcommand begins on the command line.
     :param default_method: if set, it serves as the default value for
         the CLI option, and is used when no ``how`` is detected.
+    :param consume_everything: if set, when reaching unexpected token,
+        the search for ``--how`` option would continue. Otherwise, the
+        command stops looking.
     :returns: command class that can invoke command based on the value
         of the ``--how`` option.
     """

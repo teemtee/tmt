@@ -216,7 +216,7 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
                     "Please provide project_id so tmt knows which "
                     "Polarion project to use for this test case."
                 )
-            if not exporter_data.is_dry_run:
+            if not exporter_data.dry:
                 polarion_case = create_polarion_case(
                     summary, project_id=str(exporter_data.project_id), path=test_path
                 )
@@ -230,7 +230,7 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
             )
 
     # Title
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         assert polarion_case  # Narrow type
         if test.summary is not None and polarion_case.title != test.summary:
             polarion_case.title = test.summary
@@ -240,10 +240,10 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
         echo(style('title: ', fg='green') + test.summary)
 
     # Add id to Polarion case
-    uuid = add_uuid_if_not_defined(test.node, exporter_data.is_dry_run, test._logger)
+    uuid = add_uuid_if_not_defined(test.node, exporter_data.dry, test._logger)
     if not uuid:
         uuid = test.node.get(ID_KEY)
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         assert polarion_case  # Narrow type
         polarion_case.tmtid = uuid
         polarion_case.update()  # upload the ID first so the case can be found in case of errors
@@ -258,7 +258,7 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
                     fg='yellow',
                 )
             )
-    if exporter_data.is_dry_run or (polarion_case is not None and polarion_case.tmtid):
+    if exporter_data.dry or (polarion_case is not None and polarion_case.tmtid):
         echo(style(f"Append the ID {uuid}.", fg='green'))
 
     # Description
@@ -269,7 +269,7 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
         description += '<br/>Environment variables:'
         for key, value in test.environment.items():
             description += f'<br/>{key}={value}'
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         assert polarion_case  # Narrow type
         polarion_case.description = description
     echo(style('description: ', fg='green') + description)
@@ -284,7 +284,7 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
     else:
         assert test.fmf_id.url is not None  # narrow type
         automation_script = test.fmf_id.url
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         assert polarion_case  # Narrow type
         polarion_case.caseautomation = 'automated'
         if test.link:
@@ -299,7 +299,7 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
     echo(style('script: ', fg='green') + automation_script)
 
     # Components
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         assert polarion_case  # Narrow type
         polarion_case.caselevel = 'component'
         polarion_case.testtype = 'functional'
@@ -313,7 +313,7 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
     echo(style('components: ', fg='green') + ' '.join(test.component))
 
     # Tags and Importance
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         assert polarion_case  # Narrow type
         if test.tier is not None:
             if int(test.tier) <= 1:
@@ -327,7 +327,7 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
             polarion_case.caseimportance = 'medium'
 
     test.tag.append('fmf-export')
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         assert polarion_case  # Narrow type
         polarion_case.tags = ' '.join(test.tag)
     echo(style('tags: ', fg='green') + ' '.join(set(test.tag)))
@@ -338,7 +338,7 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
         email_address = email.utils.parseaddr(test.contact[0])[1]
         login_name = email_address[: email_address.find('@')]
         try:
-            if not exporter_data.is_dry_run:
+            if not exporter_data.dry:
                 assert polarion_case  # Narrow type
                 polarion_case.add_assignee(login_name)
             echo(style('default tester: ', fg='green') + login_name)
@@ -346,7 +346,7 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
             log.debug(err)
 
     # Status
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         assert polarion_case  # Narrow type
         if test.enabled:
             polarion_case.status = 'approved'
@@ -355,7 +355,7 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
     echo(style('enabled: ', fg='green') + str(test.enabled))
 
     echo(style("Append the Polarion test case link.", fg='green'))
-    if not exporter_data.is_dry_run and exporter_data.link_polarion:
+    if not exporter_data.dry and exporter_data.link_polarion:
         assert polarion_case  # Narrow type
         with test.node as data:
             server_url = str(polarion_case._session._server.url)
@@ -392,31 +392,31 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
                 log.debug(err)
 
     # Add bugs to the Polarion case
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         assert polarion_case  # Narrow type
         polarion_case.tcmsbug = ', '.join(str(bug_ids))
 
     # Add TCMS Case ID to Polarion case
-    if test.node.get('extra-nitrate') and not exporter_data.is_dry_run:
+    if test.node.get('extra-nitrate') and not exporter_data.dry:
         assert polarion_case  # Narrow type
         tcms_case_id_search = re.search(r'\d+', test.node.get("extra-nitrate"))
         if tcms_case_id_search:
             polarion_case.tcmscaseid = str(int(tcms_case_id_search.group()))
 
     # Add Requirements to Polarion case
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         assert polarion_case  # Narrow type
         for req in requirements:
             polarion_case.add_linked_item(req, 'verifies')
 
     # Update Polarion test case
-    if not exporter_data.is_dry_run:
+    if not exporter_data.dry:
         assert polarion_case  # Narrow type
         polarion_case.update()
     echo(style(f"Test case '{summary}' successfully exported to Polarion.", fg='magenta'))
 
     # Optionally link Bugzilla to Polarion case
-    if exporter_data.bugzilla and bug_ids and not exporter_data.is_dry_run:
+    if exporter_data.bugzilla and bug_ids and not exporter_data.dry:
         assert polarion_case  # Narrow type
         case_id = f"{polarion_case.project_id}/workitem?id={polarion_case.work_item_id!s}"
         tmt.export.bz_set_coverage(bug_ids, case_id, POLARION_TRACKER_ID)

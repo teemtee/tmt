@@ -37,7 +37,6 @@ _BASE_EXPORT_COMMAND_OPTIONS: Sequence[tmt.options.ClickOptionDecoratorType] = [
         help="Run in dry mode. No changes, please.",
     ),
     *tmt.options.VERBOSITY_OPTIONS,
-    *tmt.options.POLICY_OPTIONS,
 ]
 
 
@@ -111,7 +110,7 @@ def _create_export_command(
         )
 
         if fmf_id:
-            _export_fmf_ids(context, how, exporter, lambda: context.obj.tree.tests())
+            _export_fmf_ids(context, how, exporter, context.obj.tree.tests)
 
             return
 
@@ -121,9 +120,9 @@ def _create_export_command(
                 how,
                 exportable,
                 exporter,
-                # ignore[arg-type,return-value]: `ExportableT` and `Exportable`
-                # are self-referencing, and mypy can't infer things correctly.
-                lambda: context.obj.tree.tests(),  # type: ignore[arg-type,return-value]
+                # ignore[arg-type]: `ExportableT` and `Exportable` are
+                # self-referencing, and mypy can't infer things correctly.
+                context.obj.tree.tests,  # type: ignore[arg-type]
                 lambda policy, objects, logger: policy.apply_to_tests(
                     # ignore[arg-type]: `Test` does not map easily to `ExportableT`,
                     # with the self-referencing. The code is correct, but
@@ -142,9 +141,9 @@ def _create_export_command(
                 how,
                 exportable,
                 exporter,
-                # ignore[arg-type,return-value]: `ExportableT` and `Exportable`
-                # are self-referencing, and mypy can't infer things correctly.
-                lambda: context.obj.tree.plans(),  # type: ignore[arg-type,return-value]
+                # ignore[arg-type]: `ExportableT` and `Exportable` are
+                # self-referencing, and mypy can't infer things correctly.
+                context.obj.tree.plans,  # type: ignore[arg-type]
                 lambda policy, objects, logger: policy.apply_to_plans(
                     # ignore[arg-type]: `Plan` does not map easily to `ExportableT`,
                     # with the self-referencing. The code is correct, but
@@ -215,12 +214,24 @@ def _create_export_command(
     return add_options_to_command(command, [])
 
 
-tests.add_command(_create_export_command(tmt.base.core.Test))
+tests.add_command(
+    _create_export_command(
+        tmt.base.core.Test,
+        extra_options=tmt.options.POLICY_OPTIONS,
+    )
+)
 plans.add_command(
-    _create_export_command(tmt.base.plan.Plan, extra_options=tmt.options.ENVIRONMENT_OPTIONS)
+    _create_export_command(
+        tmt.base.plan.Plan,
+        extra_options=[
+            *tmt.options.ENVIRONMENT_OPTIONS,
+            *tmt.options.POLICY_OPTIONS,
+        ],
+    )
 )
 stories.add_command(
     _create_export_command(
-        tmt.base.core.Story, extra_options=tmt.options.STORY_FLAGS_FILTER_OPTIONS
+        tmt.base.core.Story,
+        extra_options=tmt.options.STORY_FLAGS_FILTER_OPTIONS,
     )
 )
