@@ -819,6 +819,12 @@ which is fixing a bug, make sure there is a corresponding issue
 filed and mention it in the pull request description. This is
 needed because of Functional Safety certification requirements.
 
+Pull requests fixing a bug have to be marked with the `bug` label
+and either extend test coverage to ensure the problem does not
+regress or explicitly state that the test coverage is not needed
+in the pull request description. In such case justification has to
+be included.
+
 __ https://github.com/teemtee/tmt/issues/new
 __ https://github.com/teemtee/tmt/issues
 __ https://github.com/teemtee/tmt/issues?q=label%3A%22known+issue%22
