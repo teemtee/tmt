@@ -28,7 +28,6 @@ from typing import (
 import tmt
 import tmt.log
 import tmt.utils
-from tmt.container import container
 from tmt.log import Logger
 from tmt.utils import GeneralError, Path
 
@@ -546,7 +545,6 @@ class ModuleImporter(Generic[ModuleT]):
 # merge it into plugin classes as a trait/base class.
 
 
-@container
 class Method(Generic[RegisterableT]):
     """
     Offers a selectable "method" of functionality - usually via ``how`` key/option.
