@@ -28,6 +28,7 @@ from typing import (
 import tmt
 import tmt.log
 import tmt.utils
+from tmt.container import container
 from tmt.log import Logger
 from tmt.utils import GeneralError, Path
 
@@ -545,6 +546,7 @@ class ModuleImporter(Generic[ModuleT]):
 # merge it into plugin classes as a trait/base class.
 
 
+@container
 class Method(Generic[RegisterableT]):
     """
     Offers a selectable "method" of functionality - usually via ``how`` key/option.
@@ -694,8 +696,6 @@ def provides_method(
         three arguments: method name, decorated class, and the method.
     :param doc: if set, this is the method documentation to display.
         Otherwise, ``plugin_class`` docstring is used.
-    :param order: the default order of this method in the context
-        of its parent object, like step.
     :param installation_hint: if set, it would be included in the
         documentation to help user with the possibly missing
         requirements.
