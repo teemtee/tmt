@@ -196,6 +196,7 @@ FULL_HARDWARE_REQUIREMENTS = """
         panic-watchdog: True
     boot:
         method: "!= bios"
+        secure: true
     compatible:
         distro:
             - rhel-7
@@ -312,6 +313,7 @@ def test_parse_maximal_constraint() -> None:
         - beaker.panic-watchdog: == True
         - beaker.pool: '!= foo.*'
         - boot.method: not contains exclusive bios
+        - boot.secure: == True
         - and:
           - compatible.distro: contains rhel-7
           - compatible.distro: contains rhel-8
