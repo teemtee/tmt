@@ -1518,9 +1518,10 @@ options.
 Link Issues
 ------------------------------------------------------------------
 
-You can link issues to the test or plan that covers it. This can
-be done either directly during creation of a new test or plan, or
-later using the ``tmt link`` command:
+You can add various types of links to :tmt:story:`/spec/tests`
+and :tmt:story:`/spec/plans`. This can be done either directly
+during creation of a new test or plan, or later using the
+``tmt link`` command:
 
 .. code-block:: shell
 
