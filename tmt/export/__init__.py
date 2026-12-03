@@ -252,7 +252,7 @@ class ExportPluginData(
         how = kwargs.get('how')
         assert isinstance(how, str)  # narrow type
 
-        data = cls(how=cast(dict[str, str], kwargs)['how'])
+        data = cls(how=how)
         data._load_keys(kwargs, cls.__name__, logger)
 
         return data
