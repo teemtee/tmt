@@ -1487,13 +1487,12 @@ still needs to be done:
 Story Coverage
 ------------------------------------------------------------------
 
-Filtering tells you which stories are in a given state. To see
-the whole picture at once, the ``tmt story coverage`` command
-summarizes the implementation, test and documentation status
-across all stories, optionally narrowed down by a regular
+To see the whole picture at once, the ``tmt story coverage``
+command summarizes the implementation, test and documentation
+status across all stories, optionally narrowed down by a regular
 expression:
 
-.. code-block:: shell
+.. code-block:: console
 
     $ tmt story coverage cli/story
     code test docs story
