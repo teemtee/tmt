@@ -248,8 +248,6 @@ This will also allow you to use :ref:`inheritance` to prevent
 unnecessary data duplication.
 
 
-.. _story-metadata:
-
 Stories
 ------------------------------------------------------------------
 
@@ -1449,8 +1447,6 @@ Let's look at how we can use stories to track the state of
 features.
 
 
-.. _explore-stories:
-
 Explore Stories
 ------------------------------------------------------------------
 
@@ -1486,8 +1482,6 @@ still needs to be done:
     # Stories still waiting for documentation
     tmt story ls --undocumented
 
-
-.. _story-coverage:
 
 Story Coverage
 ------------------------------------------------------------------
