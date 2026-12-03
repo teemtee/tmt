@@ -5,7 +5,6 @@ from collections import defaultdict
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any, Literal, Optional, TypeVar, cast
 
-import click
 from fmf.utils import listed
 
 import tmt
@@ -1017,7 +1016,7 @@ class Discover(tmt.steps.Step):
 
                     export_fmf_ids.append(tmt.utils.to_yaml(exported, start=True))
 
-                click.echo(''.join(export_fmf_ids), nl=False)
+                self._logger.print(''.join(export_fmf_ids), nl=False)
             return
 
         if self.should_run_again and tmt.base.core.Test._opt('failed_only'):

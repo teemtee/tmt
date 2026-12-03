@@ -15,9 +15,9 @@ from typing import (
 )
 
 import fmf.context
-from click import echo
 
 import tmt.export
+import tmt.log
 import tmt.utils
 from tmt.utils import ConvertError, Path
 from tmt.utils.structured_field import StructuredField
@@ -108,7 +108,7 @@ def _nitrate_find_fmf_testcases(test: 'tmt.Test') -> Iterator[Any]:
                         )
                     )
                     if fmf_id == test.fmf_id:
-                        echo(
+                        test.print(
                             style(
                                 f"Existing test case '{testcase.identifier}' "
                                 f"found for given fmf id.",
@@ -298,7 +298,7 @@ def enabled_for_environment(test: 'tmt.base.core.Test', tcms_notes: str) -> bool
         return True
 
 
-def return_markdown_file() -> Optional[Path]:
+def return_markdown_file(logger: tmt.log.Logger) -> Optional[Path]:
     """
     Return path to the markdown file
     """
@@ -310,10 +310,10 @@ def return_markdown_file() -> Optional[Path]:
     if len(md_files) == 1:
         return Path.cwd() / str(md_files[0])
     if not md_files:
-        echo(style(f'Markdown file doesn\'t exist {fail_message}', fg='yellow'))
+        logger.print(style(f'Markdown file doesn\'t exist {fail_message}', fg='yellow'))
         return None
 
-    echo(style(f'{len(md_files)} Markdown files found {fail_message}', fg='yellow'))
+    logger.print(style(f'{len(md_files)} Markdown files found {fail_message}', fg='yellow'))
     return None
 
 
@@ -335,7 +335,7 @@ def get_category(path: Path) -> str:
     return category
 
 
-def create_nitrate_case(summary: str, category: str) -> NitrateTestCase:
+def create_nitrate_case(summary: str, category: str, logger: tmt.log.Logger) -> NitrateTestCase:
     """
     Create new nitrate case
     """
@@ -344,7 +344,7 @@ def create_nitrate_case(summary: str, category: str) -> NitrateTestCase:
     assert nitrate
     category = nitrate.Category(name=category, product=DEFAULT_PRODUCT)
     testcase: NitrateTestCase = nitrate.TestCase(summary=summary, category=category)
-    echo(style(f"Test case '{testcase.identifier}' created.", fg='blue'))
+    logger.print(style(f"Test case '{testcase.identifier}' created.", fg='blue'))
     return testcase
 
 
@@ -370,11 +370,11 @@ def add_to_nitrate_runs(
                 continue
             # nitrate_case is None when --dry and --create are used together
             if not nitrate_case or child_plan not in nitrate_case.testplans:
-                echo(style(f"Link to plan '{child_plan}'.", fg='magenta'))
+                test.print(style(f"Link to plan '{child_plan}'.", fg='magenta'))
                 if not dry_mode:
                     nitrate_case.testplans.add(child_plan)
             if not nitrate_case or nitrate_case not in [caserun.testcase for caserun in testrun]:
-                echo(style(f"Link to run '{testrun}'.", fg='magenta'))
+                test.print(style(f"Link to run '{testrun}'.", fg='magenta'))
                 if not dry_mode:
                     nitrate.CaseRun(testcase=nitrate_case, testrun=testrun)
 
@@ -462,7 +462,7 @@ def export_to_nitrate(test: 'tmt.Test') -> None:
     valid, error_msg = tmt.utils.git.validate_git_status(test)
     if not valid:
         if ignore_git_validation:
-            echo(style(f"Exporting regardless '{error_msg}'.", fg='red'))
+            test.print(style(f"Exporting regardless '{error_msg}'.", fg='red'))
         else:
             raise ConvertError(
                 f"Can't export due '{error_msg}'.\n"
@@ -474,7 +474,7 @@ def export_to_nitrate(test: 'tmt.Test') -> None:
         nitrate_id = test.node.get('extra-nitrate')[3:]
         nitrate_case: NitrateTestCase = nitrate.TestCase(int(nitrate_id))
         nitrate_case.summary  # noqa: B018 - Make sure we connect to the server now
-        echo(style(f"Test case '{nitrate_case.identifier}' found.", fg='blue'))
+        test.print(style(f"Test case '{nitrate_case.identifier}' found.", fg='blue'))
     except TypeError as error:
         # Create a new nitrate test case
         if create:
@@ -490,13 +490,13 @@ def export_to_nitrate(test: 'tmt.Test') -> None:
                 assert test.path is not None  # narrow type
                 category = get_category(test.node.root / test.path.unrooted())
                 if not dry_mode:
-                    nitrate_case = create_nitrate_case(extra_summary, category)
+                    nitrate_case = create_nitrate_case(extra_summary, category, test._logger)
                 else:
-                    echo(style(f"Test case '{extra_summary}' created.", fg='blue'))
+                    test.print(style(f"Test case '{extra_summary}' created.", fg='blue'))
                 test._metadata['extra-summary'] = extra_summary
             # Either newly created or duplicate with missing extra-nitrate
             if nitrate_case:
-                echo(style("Append the nitrate test case id.", fg='green'))
+                test.print(style("Append the nitrate test case id.", fg='green'))
                 if not dry_mode:
                     with test.node as data:
                         data["extra-nitrate"] = nitrate_case.identifier
@@ -524,13 +524,13 @@ def export_to_nitrate(test: 'tmt.Test') -> None:
         summary = test.name
     if not dry_mode:
         nitrate_case.summary = summary
-    echo(style('summary: ', fg='green') + summary)
+    test.print(style('summary: ', fg='green') + summary)
 
     # Script
     if test.node.get('extra-task'):
         if not dry_mode:
             nitrate_case.script = test.node.get('extra-task')
-        echo(style('script: ', fg='green') + test.node.get('extra-task'))
+        test.print(style('script: ', fg='green') + test.node.get('extra-task'))
 
     # Components and General plan
     # First remove any components that are already there
@@ -540,7 +540,7 @@ def export_to_nitrate(test: 'tmt.Test') -> None:
     expected_general_plans = set()
     # Then add fmf ones
     if test.component:
-        echo(style('components: ', fg='green') + ' '.join(test.component))
+        test.print(style('components: ', fg='green') + ' '.join(test.component))
         for component in test.component:
             try:
                 nitrate_component = nitrate.Component(name=component, product=DEFAULT_PRODUCT.id)
@@ -548,25 +548,27 @@ def export_to_nitrate(test: 'tmt.Test') -> None:
                     nitrate_case.components.add(nitrate_component)
             except nitrate.xmlrpc_driver.NitrateError as error:
                 log.debug(error)
-                echo(style(f"Failed to add component '{component}'.", fg='red'))
+                test.print(style(f"Failed to add component '{component}'.", fg='red'))
             if general:
                 try:
                     general_plan = find_general_plan(component)
                     expected_general_plans.add(general_plan)
-                    echo(style(f"Linked to general plan '{general_plan}'.", fg='magenta'))
+                    test.print(style(f"Linked to general plan '{general_plan}'.", fg='magenta'))
                     if not dry_mode:
                         nitrate_case.testplans.add(general_plan)
                     if link_runs:
                         add_to_nitrate_runs(nitrate_case, general_plan, test, dry_mode)
                 except nitrate.NitrateError as error:
                     log.debug(error)
-                    echo(style(f"Failed to find general test plan for '{component}'.", fg='red'))
+                    test.print(
+                        style(f"Failed to find general test plan for '{component}'.", fg='red')
+                    )
     # Remove unexpected general plans
     if general and nitrate_case:
         # Remove also all general plans linked to testcase
         for nitrate_plan in list(nitrate_case.testplans):
             if nitrate_plan.type.name == "General" and nitrate_plan not in expected_general_plans:
-                echo(style(f"Removed general plan '{nitrate_plan}'.", fg='red'))
+                test.print(style(f"Removed general plan '{nitrate_plan}'.", fg='red'))
                 if not dry_mode:
                     nitrate_case.testplans.remove(nitrate_plan)
 
@@ -579,7 +581,7 @@ def export_to_nitrate(test: 'tmt.Test') -> None:
     if not dry_mode:
         nitrate_case.tags.clear()
         nitrate_case.tags.add([nitrate.Tag(tag) for tag in test.tag])
-    echo(style('tags: ', fg='green') + ' '.join(set(test.tag)))
+    test.print(style('tags: ', fg='green') + ' '.join(set(test.tag)))
 
     # Default tester
     if test.contact:
@@ -590,7 +592,7 @@ def export_to_nitrate(test: 'tmt.Test') -> None:
             nitrate_user._fetch()  # To check that user exists
             if not dry_mode:
                 nitrate_case.tester = nitrate_user
-            echo(style('default tester: ', fg='green') + email_address)
+            test.print(style('default tester: ', fg='green') + email_address)
         except nitrate.NitrateError as error:
             log.debug(error)
             raise ConvertError("Nitrate issue encountered.") from error
@@ -598,12 +600,12 @@ def export_to_nitrate(test: 'tmt.Test') -> None:
     # Duration
     if not dry_mode:
         nitrate_case.time = test.duration
-    echo(style('estimated time: ', fg='green') + test.duration)
+    test.print(style('estimated time: ', fg='green') + test.duration)
 
     # Manual
     if not dry_mode:
         nitrate_case.automated = not test.manual
-    echo(style('automated: ', fg='green') + ['auto', 'manual'][test.manual])
+    test.print(style('automated: ', fg='green') + ['auto', 'manual'][test.manual])
 
     # Status
     current_status = nitrate_case.status if nitrate_case else nitrate.CaseStatus('CONFIRMED')
@@ -611,32 +613,32 @@ def export_to_nitrate(test: 'tmt.Test') -> None:
     if enabled_somewhere(test):
         if not dry_mode:
             nitrate_case.status = nitrate.CaseStatus('CONFIRMED')
-        echo(style('status: ', fg='green') + 'CONFIRMED')
+        test.print(style('status: ', fg='green') + 'CONFIRMED')
     # Disable disabled tests which are CONFIRMED
     elif current_status == nitrate.CaseStatus('CONFIRMED'):
         if not dry_mode:
             nitrate_case.status = nitrate.CaseStatus('DISABLED')
-        echo(style('status: ', fg='green') + 'DISABLED')
+        test.print(style('status: ', fg='green') + 'DISABLED')
     # Keep disabled tests in their states
     else:
-        echo(style('status: ', fg='green') + str(current_status))
+        test.print(style('status: ', fg='green') + str(current_status))
 
     # Environment
     if test.environment:
         environment = ' '.join(test.environment.to_shell())
         if not dry_mode:
             nitrate_case.arguments = environment
-        echo(style('arguments: ', fg='green') + environment)
+        test.print(style('arguments: ', fg='green') + environment)
     else:
         # FIXME unable clear to set empty arguments
         # (possibly error in xmlrpc, BZ#1805687)
         if not dry_mode:
             nitrate_case.arguments = ' '
-        echo(style('arguments: ', fg='green') + "' '")
+        test.print(style('arguments: ', fg='green') + "' '")
 
     # Structured Field
     struct_field = StructuredField(nitrate_case.notes if nitrate_case else '')
-    echo(style('Structured Field: ', fg='green'))
+    test.print(style('Structured Field: ', fg='green'))
 
     # Mapping of structured field sections to fmf case attributes
     section_to_attr = {
@@ -651,38 +653,38 @@ def export_to_nitrate(test: 'tmt.Test') -> None:
                 struct_field.remove(section)
         else:
             struct_field.set(section, attribute)
-            echo(style(section + ': ', fg='green') + attribute.strip())
+            test.print(style(section + ': ', fg='green') + attribute.strip())
 
     # fmf identifier
     fmf_id = tmt.utils.to_yaml(test.fmf_id.to_minimal_spec())
     struct_field.set('fmf', fmf_id)
-    echo(style('fmf id:\n', fg='green') + fmf_id.strip())
+    test.print(style('fmf id:\n', fg='green') + fmf_id.strip())
 
     # Warning
     if WARNING not in struct_field.header():
         struct_field.header(WARNING + struct_field.header())
-        echo(style('Add migration warning to the test case notes.', fg='green'))
+        test.print(style('Add migration warning to the test case notes.', fg='green'))
 
     # ID
     uuid = tmt.identifier.add_uuid_if_not_defined(test.node, dry_mode, test._logger)
     if not uuid:
         uuid = test.node.get(tmt.identifier.ID_KEY)
     struct_field.set(tmt.identifier.ID_KEY, uuid)
-    echo(style(f"Append the ID {uuid}.", fg='green'))
+    test.print(style(f"Append the ID {uuid}.", fg='green'))
 
     # Saving case.notes with edited StructField
     if not dry_mode:
         nitrate_case.notes = struct_field.save()
 
     # Export manual test instructions from *.md file to nitrate as html
-    md_path = return_markdown_file()
+    md_path = return_markdown_file(test._logger)
     if md_path and md_path.exists():
         step, expect, setup, cleanup = convert_manual_to_nitrate(md_path)
         if not dry_mode:
             nitrate.User()._server.TestCase.store_text(
                 nitrate_case.id, step, expect, setup, cleanup
             )
-        echo(style("manual steps:", fg='green') + f" found in {md_path}")
+        test.print(style("manual steps:", fg='green') + f" found in {md_path}")
 
     # List of bugs test verifies
     verifies_bug_ids = []
@@ -704,7 +706,7 @@ def export_to_nitrate(test: 'tmt.Test') -> None:
 
     # Add bugs to the Nitrate case
     if verifies_bug_ids:
-        echo(
+        test.print(
             style('Verifies bugs: ', fg='green') + ', '.join([f"BZ#{b}" for b in verifies_bug_ids])
         )
     for bug_id in verifies_bug_ids:
@@ -714,7 +716,7 @@ def export_to_nitrate(test: 'tmt.Test') -> None:
     # Update nitrate test case
     if not dry_mode:
         nitrate_case.update()
-        echo(
+        test.print(
             style(
                 f"Test case '{nitrate_case.identifier}' successfully exported to nitrate.",
                 fg='magenta',
@@ -723,7 +725,9 @@ def export_to_nitrate(test: 'tmt.Test') -> None:
 
     # Optionally link Bugzilla to Nitrate case
     if link_bugzilla and verifies_bug_ids and not dry_mode:
-        tmt.export.bz_set_coverage(verifies_bug_ids, nitrate_case.id, NITRATE_TRACKER_ID)
+        tmt.export.bz_set_coverage(
+            verifies_bug_ids, nitrate_case.id, NITRATE_TRACKER_ID, test._logger
+        )
 
 
 @tmt.base.core.Test.provides_export('nitrate')

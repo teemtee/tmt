@@ -32,7 +32,7 @@ import fmf.base
 import fmf.context
 import fmf.utils
 import jsonschema
-from click import confirm, echo
+from click import confirm
 from fmf.utils import listed
 
 import tmt.ansible
@@ -813,18 +813,18 @@ class Core(
         Show source files
         """
         if self.id is not None:
-            echo(tmt.utils.format('id', self.id, key_color='magenta'))
-        echo(tmt.utils.format('sources', self.fmf_sources, key_color='magenta'))
+            self.print(tmt.utils.format('id', self.id, key_color='magenta'))
+        self.print(tmt.utils.format('sources', self.fmf_sources, key_color='magenta'))
         self._fmf_id()
         web_link = self.web_link()
         if web_link is not None:
-            echo(tmt.utils.format('web', web_link, key_color='magenta', wrap=False))
+            self.print(tmt.utils.format('web', web_link, key_color='magenta', wrap=False))
 
     def _fmf_id(self) -> None:
         """
         Show fmf identifier
         """
-        echo(
+        self.print(
             tmt.utils.format(
                 'fmf-id', cast(dict[str, Any], self.fmf_id.to_minimal_spec()), key_color='magenta'
             )
@@ -926,9 +926,9 @@ class Core(
         """
         List node
         """
-        echo(style(self.name, fg='red'))
+        self.print(style(self.name, fg='red'))
         if summary and self.summary:
-            echo(tmt.utils.format('summary', self.summary))
+            self.print(tmt.utils.format('summary', self.summary))
 
     def _export(
         self, *, keys: Optional[list[str]] = None, include_internal: bool = False
@@ -1396,12 +1396,12 @@ class Test(
             self.original_recommend = self.recommend.copy()
 
     @staticmethod
-    def overview(tree: 'Tree') -> None:
+    def overview(tree: 'Tree', logger: tmt.log.Logger) -> None:
         """
         Show overview of available tests
         """
         tests = [style(str(test), fg='red') for test in tree.tests()]
-        echo(
+        logger.print(
             style(
                 'Found {}{}{}.'.format(
                     listed(tests, 'test'), ': ' if tests else '', listed(tests, max=12)
@@ -1537,7 +1537,7 @@ class Test(
 
         try:
             instructions = instructions_path.read_text()
-            echo(tmt.utils.format('instructions', instructions))
+            self.print(tmt.utils.format('instructions', instructions))
 
         except FileNotFoundError:
             self.warn(f"Manual test instructions file '{instructions_path}' not found.")
@@ -1554,13 +1554,13 @@ class Test(
                 continue
 
             if key == 'link' and value is not None:
-                value.show()
+                value.show(logger=self._logger)
                 continue
             # No need to show the default order
             if key == 'order' and value == DEFAULT_ORDER:
                 continue
             if key in ('require', 'recommend') and value:
-                echo(
+                self.print(
                     tmt.utils.format(
                         key,
                         [
@@ -1571,15 +1571,15 @@ class Test(
                 )
                 continue
             if key == 'check' and value:
-                echo(
+                self.print(
                     tmt.utils.format(key, [check.to_spec() for check in cast(list[Check], value)])
                 )
                 continue
             if key == 'result':
-                echo(tmt.utils.format(key, value.value))
+                self.print(tmt.utils.format(key, value.value))
                 continue
             if value not in [None, [], {}]:
-                echo(tmt.utils.format(key, value))
+                self.print(tmt.utils.format(key, value))
 
             # Show test instructions for manual tests in verbose mode
             if key == "manual" and self.manual and self.verbosity_level:
@@ -1595,7 +1595,7 @@ class Test(
                     continue
                 value = self.node.get(key)
                 if value not in [None, [], {}]:
-                    echo(tmt.utils.format(key, value, key_color='blue'))
+                    self.print(tmt.utils.format(key, value, key_color='blue'))
 
     @functools.cached_property
     def ids(self) -> tmt.result.ResultIds:
@@ -1851,8 +1851,8 @@ class LintableCollection(tmt.lint.Lintable['LintableCollection']):
 
         yield LinterOutcome.PASS, 'no duplicate ids detected'
 
-    def print_header(self) -> None:
-        echo(style("Lint checks on all", fg='red'))
+    def print_header(self, logger: tmt.log.Logger) -> None:
+        logger.print(style("Lint checks on all", fg='red'))
 
 
 def expand_node_data(data: T, fmf_context: FmfContext) -> T:
@@ -2133,12 +2133,12 @@ class Story(
                 tmt.utils.jira.link(tmt_objects=stories, links=links, logger=logger)
 
     @staticmethod
-    def overview(tree: 'Tree') -> None:
+    def overview(tree: 'Tree', logger: tmt.log.Logger) -> None:
         """
         Show overview of available stories
         """
         stories = [style(str(story), fg='red') for story in tree.stories()]
-        echo(
+        logger.print(
             style(
                 'Found {}{}{}.'.format(
                     listed(stories, 'story'), ': ' if stories else '', listed(stories, max=12)
@@ -2159,18 +2159,18 @@ class Story(
                 continue
 
             if key == 'link':
-                value.show()
+                value.show(logger=self._logger)
                 continue
             if key == 'priority' and value is not None:
                 value = cast(StoryPriority, value).value
             if key == 'order' and value == DEFAULT_ORDER:
                 continue
             if key == 'example' and value:
-                echo(tmt.utils.format(key, value, wrap=False))
+                self.print(tmt.utils.format(key, value, wrap=False))
                 continue
             if value is not None and value != []:
                 wrap: tmt.utils.FormatWrap = False if key == 'example' else 'auto'
-                echo(tmt.utils.format(key, value, wrap=wrap))
+                self.print(tmt.utils.format(key, value, wrap=wrap))
         if self.verbosity_level:
             self._show_additional_keys()
 
@@ -2180,14 +2180,14 @@ class Story(
         """
         if code:
             code = bool(self.implemented)
-            verdict(code, good='done ', bad='todo ', nl=False)
+            verdict(code, self._logger, good='done ', bad='todo ', nl=False)
         if test:
             test = bool(self.verified)
-            verdict(test, good='done ', bad='todo ', nl=False)
+            verdict(test, self._logger, good='done ', bad='todo ', nl=False)
         if docs:
             docs = bool(self.documented)
-            verdict(docs, good='done ', bad='todo ', nl=False)
-        echo(self)
+            verdict(docs, self._logger, good='done ', bad='todo ', nl=False)
+        self.print(str(self))
         return (code, test, docs)
 
     # FIXME - Make additional attributes configurable
@@ -2753,10 +2753,12 @@ class Tree(tmt.utils.Common):
             # Are we creating a new tree under the existing one?
             assert tree is not None  # narrow type
             if path == tree.root:
-                echo(f"The fmf tree root '{tree.root}/.fmf' already exists.")
+                logger.print(f"The fmf tree root '{tree.root}/.fmf' already exists.")
             else:
                 # Are we creating a nested tree?
-                echo(f"Path '{path}' already has a parent fmf tree root '{tree.root}/.fmf'.")
+                logger.print(
+                    f"Path '{path}' already has a parent fmf tree root '{tree.root}/.fmf'."
+                )
                 if not force and not confirm("Do you really want to initialize a nested tree?"):
                     return
                 tree = None
@@ -2767,7 +2769,7 @@ class Tree(tmt.utils.Common):
         fmf_dir = path / '.fmf'
         if tree is None:
             if dry:
-                echo(f"Would initialize the fmf tree root '{fmf_dir}'.")
+                logger.print(f"Would initialize the fmf tree root '{fmf_dir}'.")
             else:
                 try:
                     fmf.Tree.init(path)
@@ -2778,32 +2780,32 @@ class Tree(tmt.utils.Common):
                     raise tmt.utils.GeneralError(
                         f"Failed to initialize the fmf tree root '{fmf_dir}'."
                     ) from error
-                echo(f"Initialized the fmf tree root '{fmf_dir}'.")
+                logger.print(f"Initialized the fmf tree root '{fmf_dir}'.")
 
         # Add .fmf directory to the git index if possible
         if tmt.utils.git.git_root(fmf_root=path, logger=logger):
             if dry:
-                echo(f"Path '{fmf_dir}' would be added to git index.")
+                logger.print(f"Path '{fmf_dir}' would be added to git index.")
             else:
                 try:
                     tmt.utils.git.git_add(path=fmf_dir, logger=logger)
-                    echo(f"Path '{fmf_dir}' added to git index.")
+                    logger.print(f"Path '{fmf_dir}' added to git index.")
                 except tmt.utils.GeneralError as error:
                     message = error.message
                     if isinstance(error.__cause__, tmt.utils.RunError) and error.__cause__.stderr:
                         message += " " + " ".join(error.__cause__.stderr.splitlines())
-                    echo(message)
+                    logger.print(message)
 
         # Populate the tree with example objects if requested
         if template == 'empty':
             choices = listed(tmt.templates.INIT_TEMPLATES, join='or', quote="'")
-            echo(f"Use 'tmt init --template' with {choices} to create example content.")
-            echo(
+            logger.print(f"Use 'tmt init --template' with {choices} to create example content.")
+            logger.print(
                 "Add tests, plans or stories with 'tmt test create', "
                 "'tmt plan create' or 'tmt story create'."
             )
         else:
-            echo(f"Applying template '{template}'.")
+            logger.print(f"Applying template '{template}'.")
 
         if template == 'mini':
             Plan.create(
@@ -2950,8 +2952,8 @@ class Status(tmt.utils.Common):
         else:
             run_status = tmt.steps.STEPS[earliest_step_index]
         run_status = self.colorize_column(self.pad_with_spaces(run_status))
-        echo(run_status, nl=False)
-        echo(run.run_workdir)
+        self._logger.print(run_status, nl=False)
+        self.print(str(run.run_workdir))
 
     def print_plans_status(self, run: 'Run') -> None:
         """
@@ -2960,8 +2962,10 @@ class Status(tmt.utils.Common):
         for plan in run.plans:
             if self.plan_matches_filters(plan):
                 plan_status = self.get_overall_plan_status(plan)
-                echo(self.colorize_column(self.pad_with_spaces(plan_status)), nl=False)
-                echo(f'{run.run_workdir}  {plan.name}')
+                self._logger.print(
+                    self.colorize_column(self.pad_with_spaces(plan_status)), nl=False
+                )
+                self.print(f'{run.run_workdir}  {plan.name}')
 
     def print_verbose_status(self, run: 'Run') -> None:
         """
@@ -2971,8 +2975,8 @@ class Status(tmt.utils.Common):
             if self.plan_matches_filters(plan):
                 for step in plan.steps(enabled_only=False):
                     column = (step.status() or '----') + ' '
-                    echo(self.colorize_column(column), nl=False)
-                echo(f' {run.run_workdir}  {plan.name}')
+                    self._logger.print(self.colorize_column(column), nl=False)
+                self.print(f' {run.run_workdir}  {plan.name}')
 
     def process_run(self, run: 'Run') -> None:
         """
@@ -3001,7 +3005,7 @@ class Status(tmt.utils.Common):
         else:
             header = self.pad_with_spaces('status')
         header += 'id'
-        echo(style(header, fg='blue'))
+        self.print(style(header, fg='blue'))
 
     def show(self) -> None:
         """

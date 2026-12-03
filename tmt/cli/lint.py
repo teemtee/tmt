@@ -140,7 +140,7 @@ def _lint_collection(
     if allowed_rulings is None:
         return exit_code
 
-    lintable.print_header()
+    lintable.print_header(logger)
 
     logger.print('\n'.join(tmt.lint.format_rulings(allowed_rulings, context.obj.config)))
 

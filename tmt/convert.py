@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, Any, Optional, Union
 from uuid import UUID
 
 import fmf.utils
-from click import echo
 
 import tmt.base.core
 import tmt.identifier
@@ -111,7 +110,7 @@ def read_manual(
             directory.mkdir(exist_ok=True)
             os.chdir(directory)
 
-        echo(f"Importing the '{directory}' test case.")
+        logger.print(f"Importing the '{directory}' test case.")
 
         # Test case data
         md_content = read_manual_data(testcase)
@@ -125,8 +124,8 @@ def read_manual(
             log.info(f"Test case would be stored into '{new_cwd / dir_name / 'test.md'}'.")
             log.info(f"Metadata would be stored into '{new_cwd / dir_name / 'main.fmf'}'.")
         else:
-            write_markdown(Path.cwd() / 'test.md', md_content)
-            write(Path.cwd() / 'main.fmf', data)
+            write_markdown(Path.cwd() / 'test.md', md_content, logger)
+            write(Path.cwd() / 'main.fmf', data, logger)
             os.chdir(new_cwd)
 
     if not dry_run:
@@ -165,7 +164,7 @@ def html_to_markdown(html: str) -> str:
     return markdown
 
 
-def write_markdown(path: Path, content: dict[str, str]) -> None:
+def write_markdown(path: Path, content: dict[str, str], logger: tmt.log.Logger) -> None:
     """
     Write gathered metadata in the markdown format
     """
@@ -184,7 +183,7 @@ def write_markdown(path: Path, content: dict[str, str]) -> None:
 
     try:
         path.write_text(to_print, encoding='utf-8')
-        echo(style(f"Test case successfully stored into '{path}'.", fg='magenta'))
+        logger.print(style(f"Test case successfully stored into '{path}'.", fg='magenta'))
     except OSError as error:
         raise ConvertError(f"Unable to write '{path}'.") from error
 
@@ -192,6 +191,7 @@ def write_markdown(path: Path, content: dict[str, str]) -> None:
 def add_link(
     target: str,
     data: NitrateDataType,
+    logger: tmt.log.Logger,
     system: int = SYSTEM_BUGZILLA,
     type_: str = 'relates',
 ) -> None:
@@ -214,7 +214,7 @@ def add_link(
         data['link'].append(new_link)
     except KeyError:
         data['link'] = [new_link]
-    echo(style(f'{type_}: ', fg='green') + new_link[type_])
+    logger.print(style(f'{type_}: ', fg='green') + new_link[type_])
 
 
 def read_datafile(
@@ -222,6 +222,7 @@ def read_datafile(
     filename: str,
     datafile: str,
     types: list[str],
+    logger: tmt.log.Logger,
     testinfo: Optional[str] = None,
 ) -> tuple[str, NitrateDataType]:
     """
@@ -264,7 +265,7 @@ def read_datafile(
     if search_result is None:
         raise ConvertError("Unable to parse 'Name' from testinfo.desc.")
     beaker_task = search_result.group(1).strip()
-    echo(style('task: ', fg='green') + beaker_task)
+    logger.print(style('task: ', fg='green') + beaker_task)
     data['extra-task'] = beaker_task
     data['extra-summary'] = beaker_task
 
@@ -272,7 +273,7 @@ def read_datafile(
     search_result = re.search(regex_summary, testinfo, re.MULTILINE)
     if search_result is not None:
         data['summary'] = search_result.group(1).strip()
-        echo(style('summary: ', fg='green') + data['summary'])
+        logger.print(style('summary: ', fg='green') + data['summary'])
 
     # Test script
     search_result = re.search(regex_test, datafile_test, re.MULTILINE)
@@ -287,7 +288,7 @@ def read_datafile(
         # Restore '\\\n' as it was replaced before matching
         if '\\\n' in datafile:
             data['test'] = re.sub(newline_stub, '\\\n', data['test'])
-        echo(style('test: ', fg='green') + data['test'])
+        logger.print(style('test: ', fg='green') + data['test'])
 
     # Detect framework
     try:
@@ -318,7 +319,7 @@ def read_datafile(
                 data["framework"] = "shell"
         else:
             data["framework"] = "shell"
-        echo(style("framework: ", fg="green") + data["framework"])
+        logger.print(style("framework: ", fg="green") + data["framework"])
     except OSError as error:
         raise ConvertError(f"Unable to open '{test_path}'.") from error
 
@@ -326,20 +327,20 @@ def read_datafile(
     search_result = re.search(regex_contact, testinfo, re.MULTILINE)
     if search_result is not None:
         data['contact'] = search_result.group(1).strip()
-        echo(style('contact: ', fg='green') + data['contact'])
+        logger.print(style('contact: ', fg='green') + data['contact'])
 
     if filename == 'Makefile':
         # Component
         search_result = re.search(r'^RunFor:[ \t]*(.*)$', testinfo, re.MULTILINE)
         if search_result is not None:
             data['component'] = search_result.group(1).split()
-            echo(style('component: ', fg='green') + ' '.join(data['component']))
+            logger.print(style('component: ', fg='green') + ' '.join(data['component']))
 
     # Duration
     search_result = re.search(regex_duration, testinfo, re.MULTILINE)
     if search_result is not None:
         data['duration'] = search_result.group(1).strip()
-        echo(style('duration: ', fg='green') + data['duration'])
+        logger.print(style('duration: ', fg='green') + data['duration'])
 
     if filename == 'Makefile':
         # Environment
@@ -349,8 +350,8 @@ def read_datafile(
             for variable in variables:
                 key, value = variable.split('=', maxsplit=1)
                 data['environment'][key] = value
-            echo(style('environment:', fg='green'))
-            echo(format_value(data['environment']))
+            logger.print(style('environment:', fg='green'))
+            logger.print(format_value(data['environment']))
 
     def sanitize_name(name: str) -> str:
         """
@@ -377,7 +378,7 @@ def read_datafile(
             for require in line.split(rec_separator)
             if require.strip()
         ]
-        echo(style('require: ', fg='green') + ' '.join(data['require']))
+        logger.print(style('require: ', fg='green') + ' '.join(data['require']))
 
     # Requires or softDependencies (optional) goes to recommend
     recommends = re.findall(regex_recommend, testinfo, re.MULTILINE)
@@ -388,7 +389,7 @@ def read_datafile(
             for recommend in line.split(rec_separator)
             if recommend.strip()
         ]
-        echo(style('recommend: ', fg='green') + ' '.join(data['recommend']))
+        logger.print(style('recommend: ', fg='green') + ' '.join(data['recommend']))
 
     if filename == 'Makefile':
         # Convert Type into tags
@@ -400,12 +401,12 @@ def read_datafile(
             else:
                 tags = [type_ for type_ in types if type_.lower() in makefile_type.lower().split()]
             if tags:
-                echo(style("tag: ", fg="green") + " ".join(tags))
+                logger.print(style("tag: ", fg="green") + " ".join(tags))
                 data["tag"] = tags
         # Add relevant bugs to the 'link' attribute
         for bug_line in re.findall(r'^Bug:\s*([0-9\s]+)', testinfo, re.MULTILINE):
             for bug in re.findall(r'(\d+)', bug_line):
-                add_link(bug, data, SYSTEM_BUGZILLA)
+                add_link(bug, data, logger, SYSTEM_BUGZILLA)
 
     return beaker_task, data
 
@@ -436,7 +437,7 @@ def read(
     data for individual testcases (if multiple nitrate testcases found).
     """
 
-    echo(f"Checking the '{path}' directory.")
+    logger.print(f"Checking the '{path}' directory.")
 
     # Make sure there is a metadata tree initialized
     try:
@@ -464,11 +465,11 @@ def read(
         if 'metadata' in filenames:
             filename = 'metadata'
             restraint_file = True
-            echo(style('Restraint file ', fg='blue'), nl=False)
+            logger.print(style('Restraint file ', fg='blue'), nl=False)
         elif 'Makefile' in filenames:
             filename = 'Makefile'
             makefile_file = True
-            echo(style('Makefile ', fg='blue'), nl=False)
+            logger.print(style('Makefile ', fg='blue'), nl=False)
         else:
             raise ConvertError("Unable to find any metadata file.")
     elif makefile:
@@ -476,13 +477,13 @@ def read(
             raise ConvertError("Unable to find Makefile")
         filename = 'Makefile'
         makefile_file = True
-        echo(style('Makefile ', fg='blue'), nl=False)
+        logger.print(style('Makefile ', fg='blue'), nl=False)
     elif restraint:
         if 'metadata' not in filenames:
             raise ConvertError("Unable to find restraint metadata file")
         filename = 'metadata'
         restraint_file = True
-        echo(style('Restraint ', fg='blue'), nl=False)
+        logger.print(style('Restraint ', fg='blue'), nl=False)
 
     if filename is None and not polarion:
         raise GeneralError('Filename is not defined and there is no import from Polarion')
@@ -494,7 +495,7 @@ def read(
             datafile = datafile_path.read_text(encoding='utf-8')
         except OSError as error:
             raise ConvertError(f"Unable to open '{datafile_path}'.") from error
-        echo(f"found in '{datafile_path}'.")
+        logger.print(f"found in '{datafile_path}'.")
 
     # If testinfo.desc exists read it to preserve content and remove it
     testinfo_path = path / 'testinfo.desc'
@@ -543,12 +544,12 @@ def read(
     # restraint
     if restraint_file:
         assert filename is not None  # type check
-        beaker_task, data = read_datafile(path, filename, datafile, types)
+        beaker_task, data = read_datafile(path, filename, datafile, types, logger)
 
     # Makefile (extract summary, test, duration and requires)
     elif makefile:
         assert filename is not None  # type check
-        beaker_task, data = read_datafile(path, filename, datafile, types, testinfo)
+        beaker_task, data = read_datafile(path, filename, datafile, types, logger, testinfo)
 
         # Warn if makefile has extra lines in run target
         def target_content_run() -> list[str]:
@@ -588,15 +589,17 @@ def read(
         run_target_list = target_content_run()
         run_target_list.remove(data["test"])
         if run_target_list:
-            echo(style("warn: Extra lines detected in the 'run' target:", fg="yellow"))
+            logger.print(style("warn: Extra lines detected in the 'run' target:", fg="yellow"))
             for line in run_target_list:
-                echo(f"    {line}")
+                logger.print(f"    {line}")
 
         build_target_list = target_content_build()
         if len(build_target_list) > 1:
-            echo(style("warn: Multiple lines detected in the 'build' target:", fg="yellow"))
+            logger.print(
+                style("warn: Multiple lines detected in the 'build' target:", fg="yellow")
+            )
             for line in build_target_list:
-                echo(f"    {line}")
+                logger.print(f"    {line}")
 
         # Restore the original testinfo.desc content (if existed)
         if old_testinfo:
@@ -614,18 +617,18 @@ def read(
 
     # Purpose (extract everything after the header as a description)
     if purpose:
-        echo(style('Purpose ', fg='blue'), nl=False)
+        logger.print(style('Purpose ', fg='blue'), nl=False)
         purpose_path = path / 'PURPOSE'
         try:
             content = purpose_path.read_text(encoding='utf-8')
-            echo(f"found in '{purpose_path}'.")
+            logger.print(f"found in '{purpose_path}'.")
             for header in ['PURPOSE', 'Description', 'Author']:
                 content = re.sub(f'^{header}.*\n', '', content)
             data['description'] = content.lstrip('\n')
-            echo(style('description:', fg='green'))
-            echo(data['description'].rstrip('\n'))
+            logger.print(style('description:', fg='green'))
+            logger.print(data['description'].rstrip('\n'))
         except OSError:
-            echo("not found.")
+            logger.print("not found.")
 
     # Nitrate (extract contact, environment and relevancy)
     if nitrate and beaker_task:
@@ -639,7 +642,13 @@ def read(
     # Polarion (extract summary, assignee, id, component, tags, links)
     if polarion:
         read_polarion(
-            common_data, individual_data, polarion_case_id, link_polarion, filenames, dry_run
+            common_data,
+            individual_data,
+            polarion_case_id,
+            link_polarion,
+            filenames,
+            dry_run,
+            logger,
         )
 
     # Remove keys which are inherited from parent
@@ -719,7 +728,7 @@ def read_nitrate(
         raise ConvertError('Install tmt+test-convert to import metadata.') from error
 
     # Check test case
-    echo(style('Nitrate ', fg='blue'), nl=False)
+    logger.print(style('Nitrate ', fg='blue'), nl=False)
     if beaker_task is None:
         raise ConvertError('No test name detected for nitrate search')
 
@@ -739,14 +748,14 @@ def read_nitrate(
     ) as error:
         raise ConvertError("Nitrate issue encountered.") from error
     if not testcases:
-        echo(
+        logger.print(
             "No {}testcase found for '{}'.".format(
                 '' if disabled else 'non-disabled ', beaker_task
             )
         )
         return common_data, []
     if len(testcases) > 1:
-        echo(f"Multiple test cases found for '{beaker_task}'.")
+        logger.print(f"Multiple test cases found for '{beaker_task}'.")
 
     # Process individual test cases
     individual_data = []
@@ -772,15 +781,15 @@ def read_nitrate(
     md_path = Path.cwd() / 'test.md'
     if md_content:
         if dry_run:
-            echo(style(f"Test case would be stored into '{md_path}'.", fg='magenta'))
+            logger.print(style(f"Test case would be stored into '{md_path}'.", fg='magenta'))
         else:
-            write_markdown(md_path, md_content)
+            write_markdown(md_path, md_content, logger)
     elif dry_run:
         log.info(f"Test case file '{md_path}' would be removed.")
     else:
         try:
             md_path.unlink()
-            echo(style(f"Test case file '{md_path}' successfully removed.", fg='magenta'))
+            logger.print(style(f"Test case file '{md_path}' successfully removed.", fg='magenta'))
         except FileNotFoundError:
             pass
         except OSError as error:
@@ -806,7 +815,7 @@ def read_nitrate(
     return common_data, individual_data
 
 
-def read_tier(tag: str, data: NitrateDataType) -> None:
+def read_tier(tag: str, data: NitrateDataType, logger: tmt.log.Logger) -> None:
     """
     Extract tier level from tag
 
@@ -823,7 +832,7 @@ def read_tier(tag: str, data: NitrateDataType) -> None:
                 data['tier'] = num
         else:
             data['tier'] = num
-        echo(style('tier: ', fg='green') + str(data['tier']))
+        logger.print(style('tier: ', fg='green') + str(data['tier']))
 
 
 def read_polarion(
@@ -833,24 +842,25 @@ def read_polarion(
     link_polarion: bool,
     filenames: list[str],
     dry_run: bool,
+    logger: tmt.log.Logger,
 ) -> None:
     """
     Read data from Polarion
     """
 
     if not polarion_case_id:
-        read_polarion_case(common_data, None, link_polarion, dry_run)
+        read_polarion_case(common_data, None, link_polarion, dry_run, logger)
     elif len(polarion_case_id) == 1:
-        read_polarion_case(common_data, polarion_case_id[0], link_polarion, dry_run)
+        read_polarion_case(common_data, polarion_case_id[0], link_polarion, dry_run, logger)
     else:
         if not individual_data:
             for case in polarion_case_id:
                 current_data: NitrateDataType = {}
-                read_polarion_case(current_data, case, link_polarion, dry_run)
+                read_polarion_case(current_data, case, link_polarion, dry_run, logger)
                 individual_data.append(current_data)
         else:
             for case in polarion_case_id:
-                read_polarion_case(individual_data, case, link_polarion, dry_run)
+                read_polarion_case(individual_data, case, link_polarion, dry_run, logger)
         filter_common_data(common_data, individual_data)
 
     # Check test script existence and add it if not already imported by other means
@@ -858,7 +868,7 @@ def read_polarion(
         test_file = next((file for file in filenames if file.endswith('.sh')), '')
         if test_file:
             common_data['test'] = f'./{test_file}'
-            echo(style('test: ', fg='green') + common_data['test'])
+            logger.print(style('test: ', fg='green') + common_data['test'])
 
     # Fix badly added id to common data for import from one Polarion case
     # while having multiple Nitrate cases
@@ -866,7 +876,7 @@ def read_polarion(
     if individual_data and (common_data.get(tmt.identifier.ID_KEY) or common_data.get('filename')):
         common_data.pop('filename', None)
         common_data.pop(tmt.identifier.ID_KEY, None)
-        echo(
+        logger.print(
             style(
                 'You are trying to match one Polarion case to multiple Nitrate cases, '
                 'please run export and sync these test cases',
@@ -884,6 +894,7 @@ def read_polarion_case(
     polarion_case_id: Optional[str],
     link_polarion: bool,
     dry_run: bool,
+    logger: tmt.log.Logger,
 ) -> None:
     """
     Read data of specific case from Polarion
@@ -894,12 +905,12 @@ def read_polarion_case(
     file_name: Optional[str] = None
 
     # Find Polarion case
-    echo(style('Polarion ', fg='blue'), nl=False)
+    logger.print(style('Polarion ', fg='blue'), nl=False)
     if polarion_case_id:  # If we have Polarion ID we can ignore other data
         if ':' in polarion_case_id:
             polarion_case_id, file_name = polarion_case_id.split(':', 1)
         polarion_case = tmt.export.polarion.get_polarion_case(
-            {}, polarion_case_id=polarion_case_id
+            {}, logger, polarion_case_id=polarion_case_id
         )
     else:
         # If Polarion case ID is not provided only common data is edited
@@ -909,7 +920,7 @@ def read_polarion_case(
                 'Common data ended up being a list which is wrong, this is likely a bug.'
             )
         polarion_case = tmt.export.polarion.get_polarion_case(
-            data, polarion_case_id=polarion_case_id
+            data, logger, polarion_case_id=polarion_case_id
         )
     if not polarion_case:
         raise ConvertError('Failed to find test case in Polarion.')
@@ -935,7 +946,7 @@ def read_polarion_case(
     # Update summary
     if not current_data.get('summary') or current_data['summary'] != polarion_case.title:
         current_data['summary'] = str(polarion_case.title)
-        echo(style('summary: ', fg='green') + current_data['summary'])
+        logger.print(style('summary: ', fg='green') + current_data['summary'])
 
     # Update description
     if polarion_case.description:
@@ -950,23 +961,23 @@ def read_polarion_case(
                     continue  # skip empty lines
                 key, value = envvar.split('=', maxsplit=1)
                 current_data['environment'][key] = value
-            echo(style('environment variables:', fg='green'))
-            echo(format_value(current_data['environment']))
+            logger.print(style('environment variables:', fg='green'))
+            logger.print(format_value(current_data['environment']))
         current_data['description'] = description
-        echo(style('description: ', fg='green') + current_data['description'])
+        logger.print(style('description: ', fg='green') + current_data['description'])
 
     # Update status
     status = polarion_case.status == 'approved'
     if not current_data.get('enabled') or current_data['enabled'] != status:
         current_data['enabled'] = status
-        echo(style('enabled: ', fg='green') + str(current_data['enabled']))
+        logger.print(style('enabled: ', fg='green') + str(current_data['enabled']))
 
     # Update assignee
     if polarion_case.assignee:
         current_data['contact'] = (
             str(polarion_case.assignee[0].name).replace('(', ' <').replace(')', '@redhat.com>')
         )
-        echo(style('contact: ', fg='green') + current_data['contact'])
+        logger.print(style('contact: ', fg='green') + current_data['contact'])
 
     # Set tmt id if available in Polarion, otherwise generate
     try:
@@ -985,7 +996,7 @@ def read_polarion_case(
                 polarion_case.tmtid = ''
                 polarion_case.reload()
                 if not polarion_case.tmtid:
-                    echo(
+                    logger.print(
                         style(
                             f"Can't add ID because {polarion_case.project_id} project "
                             "doesn't have the 'tmtid' field defined.",
@@ -993,7 +1004,7 @@ def read_polarion_case(
                         )
                     )
     current_data[tmt.identifier.ID_KEY] = uuid
-    echo(style('ID: ', fg='green') + uuid)
+    logger.print(style('ID: ', fg='green') + uuid)
 
     # Update component
     if polarion_case.casecomponent:
@@ -1003,7 +1014,7 @@ def read_polarion_case(
         else:
             for component in polarion_case.casecomponent:
                 current_data['component'].append(str(component))
-        echo(style('component: ', fg='green') + ' '.join(current_data['component']))
+        logger.print(style('component: ', fg='green') + ' '.join(current_data['component']))
 
     # Update tags
     if polarion_case.tags:
@@ -1018,9 +1029,9 @@ def read_polarion_case(
             separator = ';'
         for tag in polarion_case.tags.split(separator):
             current_data['tag'].append(tag)
-            read_tier(tag, current_data)
+            read_tier(tag, current_data, logger)
         current_data['tag'] = sorted(set(current_data['tag']))
-        echo(style('tag: ', fg='green') + ' '.join(current_data['tag']))
+        logger.print(style('tag: ', fg='green') + ' '.join(current_data['tag']))
 
     # Add Polarion links for Requirements and the case
     if link_polarion:
@@ -1032,6 +1043,7 @@ def read_polarion_case(
                 add_link(
                     f'{server_url}#/project/{link.project_id}/workitem?id={link.work_item_id!s}',
                     current_data,
+                    logger,
                     system=SYSTEM_OTHER,
                     type_=str(link.role),
                 )
@@ -1039,6 +1051,7 @@ def read_polarion_case(
             f'{server_url}#/project/{polarion_case.project_id}/workitem?id='
             f'{polarion_case.work_item_id!s}',
             current_data,
+            logger,
             system=SYSTEM_OTHER,
             type_='implements',
         )
@@ -1091,13 +1104,13 @@ def read_nitrate_case(
     import tmt.export.nitrate
 
     data: NitrateDataType = {'tag': []}
-    echo(f"test case found '{testcase.identifier}'.")
+    logger.print(f"test case found '{testcase.identifier}'.")
     # Test identifier
     data['extra-nitrate'] = testcase.identifier
     # Beaker task name (taken from summary)
     if testcase.summary:
         data['extra-summary'] = testcase.summary
-        echo(style('extra-summary: ', fg='green') + data['extra-summary'])
+        logger.print(style('extra-summary: ', fg='green') + data['extra-summary'])
     # Contact
     if testcase.tester:
         # Full 'Name Surname <example@email.com>' form
@@ -1112,15 +1125,15 @@ def read_nitrate_case(
         else:
             # Otherwise use just the email address
             data['contact'] = testcase.tester.email
-        echo(style('contact: ', fg='green') + data['contact'])
+        logger.print(style('contact: ', fg='green') + data['contact'])
     # Environment
     if testcase.arguments:
         data['environment'] = Environment.from_sequence(testcase.arguments, logger)
         if not data['environment']:
             data.pop('environment')
         else:
-            echo(style('environment:', fg='green'))
-            echo(format_value(data['environment']))
+            logger.print(style('environment:', fg='green'))
+            logger.print(format_value(data['environment']))
     # Possible multihost tag (detected in Makefile)
     if makefile_data:
         data['tag'].extend(makefile_data.get('tag', []))
@@ -1131,10 +1144,10 @@ def read_nitrate_case(
             if tag.name == 'fmf-export':
                 continue
             tags.append(tag.name)
-            read_tier(tag.name, data)
+            read_tier(tag.name, data, logger)
         # Include possible multihost tag (avoid duplicates)
         data['tag'] = sorted(set(tags + data['tag']))
-        echo(style('tag: ', fg='green') + str(data['tag']))
+        logger.print(style('tag: ', fg='green') + str(data['tag']))
     # Detect components either from general plans
     if general:
         data['component'] = []
@@ -1144,15 +1157,17 @@ def read_nitrate_case(
                 if match:
                     component = match.group(1)
                     if component not in data['component']:
-                        echo(f"Adding component '{component}' from the linked general plan.")
+                        logger.print(
+                            f"Adding component '{component}' from the linked general plan."
+                        )
                         data['component'].append(component)
     else:
         # Or from test case components
         data['component'] = [comp.name for comp in testcase.components]
-    echo(style('component: ', fg='green') + ' '.join(data['component']))
+    logger.print(style('component: ', fg='green') + ' '.join(data['component']))
     # Status
     data['enabled'] = testcase.status.name == "CONFIRMED"
-    echo(style('enabled: ', fg='green') + str(data['enabled']))
+    logger.print(style('enabled: ', fg='green') + str(data['enabled']))
     # Set manual attribute to manual tests only
     if not testcase.automated:
         data['manual'] = True
@@ -1161,8 +1176,8 @@ def read_nitrate_case(
     relevancy = extract_relevancy(testcase.notes, field)
     if relevancy:
         data['adjust'] = relevancy_to_adjust(relevancy, logger)
-        echo(style('adjust:', fg='green'))
-        echo(tmt.utils.to_yaml(data['adjust']).strip())
+        logger.print(style('adjust:', fg='green'))
+        logger.print(tmt.utils.to_yaml(data['adjust']).strip())
 
     # Extend bugs detected from Makefile with those linked in Nitrate
     try:
@@ -1171,7 +1186,7 @@ def read_nitrate_case(
     except (KeyError, TypeError):
         pass
     for bug in testcase.bugs:
-        add_link(bug.bug, data, bug.system)
+        add_link(bug.bug, data, logger, bug.system)
 
     # Header and footer from notes (do not import the warning back)
     data['description'] = re.sub(tmt.export.nitrate.WARNING, '', field.header() + field.footer())
@@ -1181,23 +1196,23 @@ def read_nitrate_case(
         extra_pepa = field.get('pepa')
         if extra_pepa:
             data['extra-pepa'] = extra_pepa
-            echo(style('extra-pepa:', fg='green'))
-            echo(data['extra-pepa'].rstrip('\n'))
+            logger.print(style('extra-pepa:', fg='green'))
+            logger.print(data['extra-pepa'].rstrip('\n'))
     except tmt.utils.StructuredFieldError:
         pass
     try:
         extra_hardware = field.get('hardware')
         if extra_hardware:
             data['extra-hardware'] = extra_hardware
-            echo(style('extra-hardware:', fg='green'))
-            echo(data['extra-hardware'].rstrip('\n'))
+            logger.print(style('extra-hardware:', fg='green'))
+            logger.print(data['extra-hardware'].rstrip('\n'))
     except tmt.utils.StructuredFieldError:
         pass
 
     return data
 
 
-def adjust_runtest(path: Path) -> None:
+def adjust_runtest(path: Path, logger: tmt.log.Logger) -> None:
     """
     Adjust runtest.sh content and permission
     """
@@ -1217,7 +1232,7 @@ def adjust_runtest(path: Path) -> None:
             runtest.seek(0)
             for line in lines:
                 if rhts_line in line:
-                    echo(
+                    logger.print(
                         style(
                             "Removing sourcing of 'rhts-environment.sh' from 'runtest.sh'.",
                             fg='magenta',
@@ -1225,7 +1240,7 @@ def adjust_runtest(path: Path) -> None:
                     )
                 elif old_beakerlib_path1 in line or old_beakerlib_path2 in line:
                     runtest.write(new_beakerlib_path)
-                    echo(
+                    logger.print(
                         style(
                             "Replacing old beakerlib path with new one in 'runtest.sh'.",
                             fg='magenta',
@@ -1244,7 +1259,7 @@ def adjust_runtest(path: Path) -> None:
         raise ConvertError(f"Could not make '{path}' executable.") from error
 
 
-def write(path: Path, data: NitrateDataType, quiet: bool = False) -> None:
+def write(path: Path, data: NitrateDataType, logger: tmt.log.Logger, quiet: bool = False) -> None:
     """
     Write gathered metadata in the fmf format
     """
@@ -1270,7 +1285,7 @@ def write(path: Path, data: NitrateDataType, quiet: bool = False) -> None:
     except OSError as error:
         raise ConvertError(f"Unable to write '{path}'") from error
     if not quiet:
-        echo(style(f"Metadata successfully stored into '{path}'.", fg='magenta'))
+        logger.print(style(f"Metadata successfully stored into '{path}'.", fg='magenta'))
 
 
 def relevancy_to_adjust(

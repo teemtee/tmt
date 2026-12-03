@@ -25,7 +25,6 @@ from typing import (
 )
 
 import fmf.utils
-from click import echo
 
 import tmt.log
 import tmt.utils
@@ -381,7 +380,9 @@ def get_bz_instance() -> BugzillaInstance:
     return bz_instance
 
 
-def bz_set_coverage(bug_ids: list[int], case_id: str, tracker_id: int) -> None:
+def bz_set_coverage(
+    bug_ids: list[int], case_id: str, tracker_id: int, logger: tmt.log.Logger
+) -> None:
     """
     Set coverage in Bugzilla
     """
@@ -412,7 +413,9 @@ def bz_set_coverage(bug_ids: list[int], case_id: str, tracker_id: int) -> None:
                 # if bug used for testing is not changed
                 # BZ#1925518 can't have qe_test_coverage flag
                 log.debug(f"Update flag failed: {err}")
-                echo(style(f"Failed to set qe_test_coverage+ flag for BZ#{bug_id}", fg='red'))
+                logger.print(
+                    style(f"Failed to set qe_test_coverage+ flag for BZ#{bug_id}", fg='red')
+                )
         # Process external tracker - should succeed
         current = {
             b['ext_bz_bug_id'] for b in bug['external_bugs'] if b['ext_bz_id'] == tracker_id
@@ -433,12 +436,12 @@ def bz_set_coverage(bug_ids: list[int], case_id: str, tracker_id: int) -> None:
                 bz_instance._proxy.ExternalBugs.add_external_bug(query)
             except Exception as err:
                 log.debug(f"Link case failed: {err}")
-                echo(style(f"Failed to link to BZ#{bug_id}", fg='red'))
+                logger.print(style(f"Failed to link to BZ#{bug_id}", fg='red'))
                 overall_pass = False
     if not overall_pass:
         raise tmt.utils.ConvertError("Failed to link the case to bugs.")
 
-    echo(
+    logger.print(
         style(
             "Linked to Bugzilla: {}.".format(" ".join([f"BZ#{bz_id}" for bz_id in bug_ids])),
             fg='magenta',
