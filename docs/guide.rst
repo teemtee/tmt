@@ -1454,11 +1454,6 @@ features.
 Explore Stories
 ------------------------------------------------------------------
 
-The stories introduced in the :ref:`story-metadata` section are
-not just a piece of documentation. Once your project collects a
-couple of them, tmt can help you to navigate the whole set and
-watch how the implementation progresses.
-
 New stories are created just like tests and plans, see
 :ref:`create` for the available templates. Use ``tmt story ls``
 to list the story names and ``tmt story show`` to inspect the
