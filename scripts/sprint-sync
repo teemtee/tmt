@@ -5,6 +5,7 @@
 #   "click",
 #   "jinja2",
 #   "jira",
+#   "requests",
 #   "ruamel.yaml",
 # ]
 # ///
@@ -16,7 +17,7 @@ Sync a Jira sprint with GitHub sprint items.
 import os
 import re
 import sys
-from typing import IO, Any, Optional, cast
+from typing import IO, Any, Iterator, Optional, cast
 
 import click
 import jinja2
@@ -24,11 +25,20 @@ from jira import JIRA
 from jira.resources import Issue
 from ruamel.yaml import YAML
 
-from common import Item  # isort: skip
+from common import Item, fetch_sprint_items  # isort: skip
 
 JIRA_SERVER = "https://redhat.atlassian.net/"
 JIRA_PROJECT = "TMT"
 JIRA_BOARD_ID = 1411
+
+JIRA_TEAM_FIELD = "AssignedTeam"
+JIRA_TEAM_VALUE = "rhel-arr-tmt"
+JIRA_SPRINT_FIELD = "Sprint"
+
+# Jira limit for bulk backlog moves
+JIRA_BATCH_SIZE = 50
+
+GITHUB_PROPOSED_SPRINT = "Proposed"
 
 
 class SyncItem:
@@ -40,6 +50,9 @@ class SyncItem:
         source="""\
   {{ key      }}   {{ summary }}
   {{ decision }}   {{ url }}
+{% if notes %}\
+             {{ notes | join(", ") }}
+{% endif %}\
 {% if duplicates %}\
              duplicates found: {{ duplicates | join(", ") }}
 {% endif %}"""
@@ -60,12 +73,14 @@ class SyncItem:
         summary: str,
         url: Optional[str] = None,
         duplicates: Optional[list[str]] = None,
+        notes: Optional[list[str]] = None,
     ) -> None:
         self.key = key
         self.decision = decision
         self.summary = re.sub(r'^\[teemtee/[^\]]*\]\s*', '', summary)
         self.url = url
         self.duplicates = duplicates
+        self.notes = notes
 
     def show(self) -> None:
         """
@@ -79,6 +94,7 @@ class SyncItem:
                 summary=self.summary,
                 url=self.url or "Upstream issue not found.",
                 duplicates=self.duplicates,
+                notes=self.notes,
             )
         )
 
@@ -118,6 +134,30 @@ def fetch_jira_items(jira: JIRA, sprint_name: str) -> list[Issue]:
     items = jira.search_issues(query, maxResults=False, json_result=False)
     assert isinstance(items, list)
     click.echo(f"Fetched {len(items)} items.\n")
+
+    return items
+
+
+def fetch_jira_backlog_items(jira: JIRA) -> list[Issue]:
+    """
+    Fetch backlog items which have the ``TeamAssigned`` field set.
+
+    These are the items currently considered "proposed". Issues which
+    were only in closed sprints in the past are ignored.
+
+    :param jira: authenticated Jira client.
+    :returns: list of Jira items
+    """
+
+    query = (
+        f'project = "{JIRA_PROJECT}" AND "{JIRA_TEAM_FIELD}" = "{JIRA_TEAM_VALUE}" '
+        f"AND statusCategory != Done "
+        f"AND (sprint is EMPTY OR sprint not in (openSprints(), futureSprints())) "
+        f"ORDER BY key ASC"
+    )
+    items = jira.search_issues(query, maxResults=False, json_result=False)
+    assert isinstance(items, list)
+    click.echo(f"Fetched {len(items)} backlog items.\n")
 
     return items
 
@@ -172,6 +212,32 @@ def find_sprint_id(jira: JIRA, sprint_name: str) -> int:
     sys.exit(1)
 
 
+def find_field_id(jira: JIRA, field_name: str) -> str:
+    """
+    Find the ID of a Jira field by its name.
+
+    :param jira: authenticated Jira client.
+    :param field_name: name of the field.
+    :returns: the field ID, or gives an error if not found.
+    """
+
+    for field in jira.fields():
+        if field["name"] == field_name:
+            return field["id"]
+
+    click.echo(f"Field '{field_name}' not found.", err=True)
+    sys.exit(1)
+
+
+def chunked_keys(issues: list[Issue]) -> Iterator[list[str]]:
+    """
+    Split issues into batches of keys accepted by Jira bulk operations.
+    """
+
+    for start in range(0, len(issues), JIRA_BATCH_SIZE):
+        yield [issue.key for issue in issues[start : start + JIRA_BATCH_SIZE]]
+
+
 def find_jira_issues(
     jira: JIRA,
     github_item: Item,
@@ -222,62 +288,155 @@ def find_jira_issues(
 def sync_sprint(
     jira: JIRA,
     sprint_id: int,
-    jira_items: list[Issue],
-    github_items: list[Item],
+    jira_sprint_items: list[Issue],
+    jira_backlog_items: list[Issue],
+    gh_sprint_items: list[Item],
+    gh_proposed_items: list[Item],
     dry: bool = False,
 ) -> None:
     """
-    Sync Jira sprint with GitHub sprint items.
+    Sync Jira sprint and backlog items with GitHub items.
 
-    Removes Jira issues not present in the GitHub sprint and adds
-    missing GitHub items into the Jira sprint.
+    Issues in the sprint and proposed issues in the backlog get the
+    ``TeamAssigned`` field set. Issues dropped from the sprint or from
+    proposed are moved to the ``backlog`` and have the ``TeamAssigned``
+    field cleared. Issues in other Jira sprints are never touched,
+    unless GitHub puts them into the selected sprint or Proposed.
 
     :param jira: authenticated Jira client.
     :param sprint_id: ID of the sprint.
-    :param jira_items: list of Jira issues currently in the sprint.
-    :param github_items: list of GitHub project sprint items.
+    :param jira_sprint_items: list of Jira issues currently in the sprint.
+    :param jira_backlog_items: list of Jira backlog issues with
+        the ``TeamAssigned`` field set (proposed).
+    :param gh_sprint_items: list of GitHub project sprint items.
+    :param gh_proposed_items: list of GitHub project proposed items.
     :param dry: if ``True``, only show what would be done without
         making any changes.
     """
 
-    github_items_by_url = {item.url: item for item in github_items}
-    urls_to_process = set(github_items_by_url.keys())
+    team_field = find_field_id(jira, JIRA_TEAM_FIELD)
+    sprint_field = find_field_id(jira, JIRA_SPRINT_FIELD)
 
-    items_to_drop: list[str] = []
-    items_to_add: list[str] = []
+    gh_sprint_by_url = {item.url: item for item in gh_sprint_items}
+    gh_proposed_by_url = {item.url: item for item in gh_proposed_items}
+    gh_items_by_url = {**gh_proposed_by_url, **gh_sprint_by_url}
+    urls_to_process = set(gh_items_by_url.keys())
 
-    # Step 1: Check existing Jira items — keep or remove
-    for jira_item in jira_items:
+    to_set: list[Issue] = []
+    to_clear: list[Issue] = []
+    to_backlog: list[Issue] = []
+    to_sprint: list[Issue] = []
+
+    def is_team_set(issue: Issue) -> bool:
+        value = getattr(issue.fields, team_field, None)
+        return bool(getattr(value, "value", value) == JIRA_TEAM_VALUE)
+
+    def set_team(issue: Issue) -> list[str]:
+        """Schedule setting the team field, return notes for the report"""
+        if is_team_set(issue):
+            return []
+        to_set.append(issue)
+        return [f"set {JIRA_TEAM_FIELD}"]
+
+    def clear_team(issue: Issue) -> list[str]:
+        """Schedule clearing the team field, return notes for the report"""
+        if not is_team_set(issue):
+            return []
+        to_clear.append(issue)
+        return [f"clear {JIRA_TEAM_FIELD}"]
+
+    def other_sprints(issue: Issue) -> list[str]:
+        """Names of active or future sprints other than the selected one"""
+        sprints: list[Any] = getattr(issue.fields, sprint_field, None) or []
+        return [
+            sprint.name
+            for sprint in sprints
+            if sprint.state in ("active", "future") and sprint.id != sprint_id
+        ]
+
+    # Step 1: Check existing Jira sprint items — keep or move to backlog
+    for jira_item in jira_sprint_items:
         url = get_upstream_url(jira, jira_item)
+        summary = jira_item.fields.summary
 
         if not url:
-            SyncItem(jira_item.key, "lost", jira_item.fields.summary).show()
+            # Everything in the sprint must have the field set
+            notes = set_team(jira_item)
+            SyncItem(jira_item.key, "lost", summary, notes=notes).show()
         elif url in urls_to_process:
             urls_to_process.remove(url)
-            SyncItem(jira_item.key, "keep", jira_item.fields.summary, url).show()
+            # Item is in the sprint or proposed, set the field
+            notes = set_team(jira_item)
+            if url in gh_sprint_by_url:
+                SyncItem(jira_item.key, "keep", summary, url, notes=notes).show()
+            else:
+                # Moved from the sprint to proposed
+                to_backlog.append(jira_item)
+                notes = ["move to backlog", *notes]
+                SyncItem(jira_item.key, "drop", summary, url, notes=notes).show()
         else:
-            SyncItem(jira_item.key, "drop", jira_item.fields.summary, url).show()
-            items_to_drop.append(jira_item.key)
+            to_backlog.append(jira_item)
+            notes = ["move to backlog", *clear_team(jira_item)]
+            SyncItem(jira_item.key, "drop", summary, url, notes=notes).show()
 
-    # Step 2: Find missing GitHub items
+    # Step 2: Check existing Jira backlog items — keep, add to sprint or clear
+    for jira_item in jira_backlog_items:
+        url = get_upstream_url(jira, jira_item)
+        summary = jira_item.fields.summary
+
+        if not url:
+            SyncItem(jira_item.key, "lost", summary, notes=["left untouched"]).show()
+        elif url in urls_to_process:
+            urls_to_process.remove(url)
+            if url in gh_sprint_by_url:
+                to_sprint.append(jira_item)
+                SyncItem(jira_item.key, "add ", summary, url, notes=["add to sprint"]).show()
+            else:
+                SyncItem(jira_item.key, "keep", summary, url).show()
+        else:
+            notes = clear_team(jira_item)
+            SyncItem(jira_item.key, "drop", summary, url, notes=notes).show()
+
+    # Step 3: Find missing GitHub items
     for url in sorted(urls_to_process):
-        github_item = github_items_by_url[url]
+        github_item = gh_items_by_url[url]
         jira_issues = find_jira_issues(jira, github_item)
 
-        if jira_issues:
-            jira_item = jira_issues[0]
-            duplicates = [issue.key for issue in jira_issues[1:]] or None
-            SyncItem(jira_item.key, "add ", jira_item.fields.summary, url, duplicates).show()
-            items_to_add.append(jira_item.key)
-        else:
+        if not jira_issues:
             SyncItem("???", "miss", github_item.title, url).show()
+            continue
 
-    # Step 3: Apply changes
+        jira_item = jira_issues[0]
+        duplicates = [issue.key for issue in jira_issues[1:]] or None
+        foreign = other_sprints(jira_item)
+        notes = []
+
+        if url in gh_sprint_by_url:
+            decision = "add "
+            to_sprint.append(jira_item)
+            notes = ["add to sprint", *set_team(jira_item)]
+            if foreign:
+                notes.append(f"moved from sprint {', '.join(foreign)}")
+        else:
+            decision = "keep"
+            notes = set_team(jira_item)
+            if foreign:
+                decision = "drop"
+                to_backlog.append(jira_item)
+                notes = [f"move from sprint {', '.join(foreign)} to backlog", *notes]
+
+        SyncItem(jira_item.key, decision, jira_item.fields.summary, url, duplicates, notes).show()
+
+    # Step 4: Apply changes
     if not dry:
-        if items_to_drop:
-            jira.move_to_backlog(items_to_drop)
-        if items_to_add:
-            jira.add_issues_to_sprint(sprint_id, items_to_add)
+        for issue in to_set:
+            issue.update(fields={team_field: {"value": JIRA_TEAM_VALUE}})
+        for keys in chunked_keys(to_backlog):
+            jira.move_to_backlog(keys)
+        for keys in chunked_keys(to_sprint):
+            jira.add_issues_to_sprint(sprint_id, keys)
+        for issue in to_clear:
+            issue.update(fields={team_field: None})
 
 
 @click.command()
@@ -300,8 +459,10 @@ def main(sprint: str, dry: bool, yaml_file: IO[str]) -> None:
 
     Reads GitHub sprint items in YAML format (from sprint-overview --yaml)
     from YAML_FILE or stdin and synchronizes them with the Jira sprint.
-    Removed items are dropped, new items are added, no status changes
-    are performed.
+    GitHub proposed items are synchronized with the Jira backlog, items
+    in the sprint and proposed items have the ``TeamAssigned`` field set.
+    Removed items are moved to the backlog and have the field cleared,
+    new items are added, no status changes are performed.
 
     Example usage:
 
@@ -325,8 +486,11 @@ def main(sprint: str, dry: bool, yaml_file: IO[str]) -> None:
 
     sprint_id = find_sprint_id(jira, sprint_name)
     github_items = load_github_items(yaml_file)
+    proposed_items = fetch_sprint_items(GITHUB_PROPOSED_SPRINT)
     jira_items = fetch_jira_items(jira, sprint_name)
-    sync_sprint(jira, sprint_id, jira_items, github_items, dry=dry)
+    backlog_items = fetch_jira_backlog_items(jira)
+
+    sync_sprint(jira, sprint_id, jira_items, backlog_items, github_items, proposed_items, dry=dry)
 
 
 if __name__ == "__main__":
