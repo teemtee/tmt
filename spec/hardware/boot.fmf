@@ -8,6 +8,13 @@ description: |
          # String, a boot method the guest must boot with.
          method: "bios"|"uefi"
 
+         # Boolean, whether the guest must boot with Secure Boot
+         # enabled.
+         secure: true|false
+
+    .. versionadded:: 1.82
+       ``boot.secure``
+
 example:
   - |
     # Require a guest with a UEFI boot method.
@@ -18,6 +25,11 @@ example:
     # Require a guest without a legacy BIOS.
     boot:
         method: "!= bios"
+
+  - |
+    # Require a guest which boots with Secure Boot enabled.
+    boot:
+        secure: true
 
 link:
   - implemented-by: /tmt/steps/provision/artemis.py
