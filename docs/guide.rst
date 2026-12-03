@@ -1445,12 +1445,8 @@ Its value can be either a single rule or a list of rules.
 Track Coverage
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Writing tests and plans is just one part of the job. It is
-equally important to know what is already covered and what
-still needs attention. In this chapter we will
-:ref:`explore-stories` to see what has been proposed, check the
-:ref:`story-coverage` to find the remaining gaps and
-:ref:`link-issues` with the tests and plans which verify them.
+Let's look at how we can use stories to track the state of
+features.
 
 
 .. _explore-stories:
