@@ -1469,9 +1469,10 @@ under the current working directory:
     tmt story ls cli
     tmt story show .
 
-Every story can track whether it has been implemented, verified
-by tests and documented. This allows you to select stories by the
-state they are in, which is handy when looking for the work which
+Stories accept the same filtering options as tests and plans,
+such as ``--filter``, ``--condition``, ``--link`` and
+``--exclude``. In addition, they can be selected by their
+coverage state, which is handy when looking for the work which
 still needs to be done:
 
 .. code-block:: shell
