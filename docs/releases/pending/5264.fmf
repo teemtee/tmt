@@ -1,4 +1,4 @@
 description: |
-    Introduced the :tmt:story:`/spec/hardware/system` hardware requirement
-    ``system.secure-boot`` to specify whether a guest must boot with
+    Introduced the :tmt:story:`/spec/hardware/boot` hardware requirement
+    ``boot.secure`` to specify whether a guest must boot with
     Secure Boot enabled.
