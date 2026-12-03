@@ -90,7 +90,7 @@ rlJournalStart
 
     rlPhaseStartTest "Invalid format"
         rlRun -s "tmt plan export --how weird" 2
-        rlAssertGrep "Error: Invalid value for '-h' / '--how': 'weird' is not one of 'dict', 'json', 'template', 'yaml'." $rlRun_LOG
+        rlAssertGrep "Unsupported export method 'weird'." $rlRun_LOG
     rlPhaseEnd
 
     rlPhaseStartCleanup

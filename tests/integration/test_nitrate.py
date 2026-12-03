@@ -193,7 +193,8 @@ class NitrateExport(Base):
             self.runner_output = CliRunner().invoke(
                 "test",
                 "export",
-                "--nitrate",
+                "--how",
+                "nitrate",
                 "--debug",
                 "--dry",
                 "--append-summary",
@@ -211,7 +212,8 @@ class NitrateExport(Base):
         self.runner_output = CliRunner().invoke(
             "test",
             "export",
-            "--nitrate",
+            "--how",
+            "nitrate",
             "--debug",
             "--ignore-git-validation",
             "--append-summary",
