@@ -1442,8 +1442,6 @@ Its value can be either a single rule or a list of rules.
 
 
 
-.. _track-coverage:
-
 Track Coverage
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
