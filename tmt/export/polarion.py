@@ -202,7 +202,7 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
 
     polarion_case = None
     if not exporter_data.duplicate:
-        polarion_case = get_polarion_case(test.node, str(exporter_data.project_id))
+        polarion_case = get_polarion_case(test.node, exporter_data.project_id)
     summary = tmt.export.nitrate.prepare_extra_summary(
         test, exporter_data.append_summary, exporter_data.ignore_git_validation
     )
@@ -218,7 +218,7 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
                 )
             if not exporter_data.dry:
                 polarion_case = create_polarion_case(
-                    summary, project_id=str(exporter_data.project_id), path=test_path
+                    summary, project_id=exporter_data.project_id, path=test_path
                 )
             else:
                 echo(style(f"Test case '{summary}' created.", fg='blue'))
@@ -424,7 +424,7 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
 
 @tmt.container.container
 class PolarionExporterData(tmt.export.ExportPluginData):
-    project_id: Optional[int] = tmt.container.field(
+    project_id: Optional[str] = tmt.container.field(
         option='--project-id',
         default=None,
         metavar='PROJECT-ID',

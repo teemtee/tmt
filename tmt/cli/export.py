@@ -26,11 +26,6 @@ from tmt.utils import Path
 _BASE_EXPORT_COMMAND_OPTIONS: Sequence[tmt.options.ClickOptionDecoratorType] = [
     *tmt.options.FILTERING_OPTIONS_LONG,
     option(
-        '--fmf-id',
-        is_flag=True,
-        help='Show fmf identifiers instead of test metadata.',
-    ),
-    option(
         '-n',
         '--dry',
         is_flag=True,
@@ -103,16 +98,24 @@ def _create_export_command(
         if issubclass(exportable, tmt.base.Core):
             exportable.store_cli_invocation(context)
 
+        if fmf_id:
+            exporter = tmt.base.core.FmfId._get_exporter(
+                format=how,
+                invocation=tmt.cli.CliInvocation.from_context(context),
+                logger=context.obj.logger,
+            )
+
+            # Yes, it's tests only, for historical reasons. It may change,
+            # since plans and stories have fmf IDs too.
+            _export_fmf_ids(context, how, exporter, context.obj.tree.tests)
+
+            return
+
         exporter = exportable._get_exporter(
             format=how,
             invocation=tmt.cli.CliInvocation.from_context(context),
             logger=context.obj.logger,
         )
-
-        if fmf_id:
-            _export_fmf_ids(context, how, exporter, context.obj.tree.tests)
-
-            return
 
         if exportable is tmt.base.core.Test:
             _export_objects(
@@ -217,7 +220,14 @@ def _create_export_command(
 tests.add_command(
     _create_export_command(
         tmt.base.core.Test,
-        extra_options=tmt.options.POLICY_OPTIONS,
+        extra_options=[
+            option(
+                '--fmf-id',
+                is_flag=True,
+                help='Show fmf identifiers instead of test metadata.',
+            ),
+            *tmt.options.POLICY_OPTIONS,
+        ],
     )
 )
 plans.add_command(

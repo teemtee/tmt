@@ -1014,7 +1014,7 @@ def create_method_dispatcher_command(
 
         method_map[method.name] = command
 
-        if default_method is not None:
+        if default_method is not None and method.name == default_method.name:
             default_method_entry = (default_method, command)
 
         for param in command.params:

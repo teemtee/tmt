@@ -15,6 +15,5 @@ class YAMLExporter(tmt.export.TrivialExporter[tmt.export.ExportPluginData]):
 
     _data_class = tmt.export.ExportPluginData
 
-    @classmethod
-    def _export(cls, data: tmt.export._RawExported) -> str:
+    def _export(self, data: tmt.export._RawExported) -> str:
         return tmt.utils.to_yaml(data)
