@@ -28,6 +28,7 @@ from typing import (
 import tmt
 import tmt.log
 import tmt.utils
+import tmt.utils.rest
 from tmt.log import Logger
 from tmt.utils import GeneralError, Path
 
@@ -654,7 +655,7 @@ def provides_method(
 def provides_method(
     name: str,
     registration_callback: Callable[[str, RegisterableT, Method[RegisterableT]], None],
-    method_class: None,
+    method_class: None = None,
     doc: Optional[str] = None,
     installation_hint: Optional[str] = None,
 ) -> Callable[[RegisterableT], RegisterableT]:
