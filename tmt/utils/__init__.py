@@ -1687,6 +1687,7 @@ class Common(_CommonBase, metaclass=_CommonMeta):
         text: str,
         *,
         color: 'tmt.utils.themes.Style' = None,
+        nl: bool = True,
     ) -> None:
         """
         Print out an output.
@@ -1697,9 +1698,10 @@ class Common(_CommonBase, metaclass=_CommonMeta):
 
         ``print()`` emits even when ``--quiet`` is used, as the option suppresses
         **logging** but not the actual command output.
+        :param nl: whether to append a newline to the output.
         """
 
-        self._logger.print(text, color=color)
+        self._logger.print(text, color=color, nl=nl)
 
     def info(
         self,

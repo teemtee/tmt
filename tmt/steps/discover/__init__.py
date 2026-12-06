@@ -1015,7 +1015,7 @@ class Discover(tmt.steps.Step):
 
                     export_fmf_ids.append(tmt.utils.to_yaml(exported, start=True))
 
-                self._logger.print(''.join(export_fmf_ids), nl=False)
+                self.print(''.join(export_fmf_ids), nl=False)
             return
 
         if self.should_run_again and tmt.base.core.Test._opt('failed_only'):

@@ -926,7 +926,7 @@ class Core(
         """
         List node
         """
-        self.print(style(self.name, fg='red'))
+        self.print(self.name, color='red')
         if summary and self.summary:
             self.print(tmt.utils.format('summary', self.summary))
 
@@ -1852,7 +1852,7 @@ class LintableCollection(tmt.lint.Lintable['LintableCollection']):
         yield LinterOutcome.PASS, 'no duplicate ids detected'
 
     def print_header(self, logger: tmt.log.Logger) -> None:
-        logger.print(style("Lint checks on all", fg='red'))
+        logger.print("Lint checks on all", color='red')
 
 
 def expand_node_data(data: T, fmf_context: FmfContext) -> T:
@@ -2952,7 +2952,7 @@ class Status(tmt.utils.Common):
         else:
             run_status = tmt.steps.STEPS[earliest_step_index]
         run_status = self.colorize_column(self.pad_with_spaces(run_status))
-        self._logger.print(run_status, nl=False)
+        self.print(run_status, nl=False)
         self.print(str(run.run_workdir))
 
     def print_plans_status(self, run: 'Run') -> None:
@@ -2962,9 +2962,7 @@ class Status(tmt.utils.Common):
         for plan in run.plans:
             if self.plan_matches_filters(plan):
                 plan_status = self.get_overall_plan_status(plan)
-                self._logger.print(
-                    self.colorize_column(self.pad_with_spaces(plan_status)), nl=False
-                )
+                self.print(self.colorize_column(self.pad_with_spaces(plan_status)), nl=False)
                 self.print(f'{run.run_workdir}  {plan.name}')
 
     def print_verbose_status(self, run: 'Run') -> None:
@@ -2975,7 +2973,7 @@ class Status(tmt.utils.Common):
             if self.plan_matches_filters(plan):
                 for step in plan.steps(enabled_only=False):
                     column = (step.status() or '----') + ' '
-                    self._logger.print(self.colorize_column(column), nl=False)
+                    self.print(self.colorize_column(column), nl=False)
                 self.print(f' {run.run_workdir}  {plan.name}')
 
     def process_run(self, run: 'Run') -> None:
@@ -3005,7 +3003,7 @@ class Status(tmt.utils.Common):
         else:
             header = self.pad_with_spaces('status')
         header += 'id'
-        self.print(style(header, fg='blue'))
+        self.print(header, color='blue')
 
     def show(self) -> None:
         """
