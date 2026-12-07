@@ -443,7 +443,7 @@ class PolarionExporterData(tmt.export.ExportPluginData):
         default=False,
         is_flag=True,
         help="""
-             Include test summary in the Nitrate/Polarion test case summary as well. By default,
+             Include test summary in the Polarion test case summary as well. By default,
              only the repository name and test name are used.
              """,
     )
@@ -463,8 +463,8 @@ class PolarionExporterData(tmt.export.ExportPluginData):
         default=False,
         is_flag=True,
         help="""
-             Ignore unpublished git changes and export to Nitrate. The case might not be able to be
-             scheduled!
+             Ignore unpublished git changes and export to Polarion. The case might not be able to
+             be scheduled!
              """,
     )
 
@@ -472,7 +472,7 @@ class PolarionExporterData(tmt.export.ExportPluginData):
         option='--create/--no-create',
         default=False,
         is_flag=True,
-        help="Create test cases in nitrate if they don't exist.",
+        help="Create test cases in Polarion if they don't exist.",
     )
 
     bugzilla: bool = tmt.container.field(
@@ -480,7 +480,7 @@ class PolarionExporterData(tmt.export.ExportPluginData):
         default=False,
         is_flag=True,
         help="""
-             Link Nitrate case to Bugzilla specified in the 'link' attribute with the relation
+             Link Polarion case to Bugzilla specified in the 'link' attribute with the relation
              'verifies'.
              """,
     )

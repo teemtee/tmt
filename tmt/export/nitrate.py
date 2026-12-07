@@ -750,7 +750,7 @@ class NitrateExporterData(tmt.export.ExportPluginData):
         default=False,
         is_flag=True,
         help="""
-             Include test summary in the Nitrate/Polarion test case summary as well. By default,
+             Include test summary in the Nitrate test case summary as well. By default,
              only the repository name and test name are used.
              """,
     )
