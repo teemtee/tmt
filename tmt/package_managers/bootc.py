@@ -63,8 +63,13 @@ class BootcEngine(PackageManagerEngine):
         """Initialize bootc engine for package management"""
         super().__init__(*args, **kwargs)
 
-        self.aux_engine = self.guest.bootc_builder._engine_class(*args, **kwargs)
         self.containerfile_directives = []
+
+    @property
+    def aux_engine(self) -> PackageManagerEngine:
+        """Resolve the image builder only when a package operation needs it."""
+
+        return self.guest.bootc_builder.engine
 
     def open_containerfile_directives(self) -> None:
         """Initialize containerfile directives"""
