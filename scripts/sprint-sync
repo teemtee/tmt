@@ -140,7 +140,7 @@ def fetch_jira_items(jira: JIRA, sprint_name: str) -> list[Issue]:
 
 def fetch_jira_backlog_items(jira: JIRA) -> list[Issue]:
     """
-    Fetch backlog items which have the ``TeamAssigned`` field set.
+    Fetch backlog items which have the ``AssignedTeam`` field set.
 
     These are the items currently considered "proposed". Issues which
     were only in closed sprints in the past are ignored.
@@ -298,8 +298,8 @@ def sync_sprint(
     Sync Jira sprint and backlog items with GitHub items.
 
     Issues in the sprint and proposed issues in the backlog get the
-    ``TeamAssigned`` field set. Issues dropped from the sprint or from
-    proposed are moved to the ``backlog`` and have the ``TeamAssigned``
+    ``AssignedTeam`` field set. Issues dropped from the sprint or from
+    proposed are moved to the ``backlog`` and have the ``AssignedTeam``
     field cleared. Issues in other Jira sprints are never touched,
     unless GitHub puts them into the selected sprint or Proposed.
 
@@ -307,7 +307,7 @@ def sync_sprint(
     :param sprint_id: ID of the sprint.
     :param jira_sprint_items: list of Jira issues currently in the sprint.
     :param jira_backlog_items: list of Jira backlog issues with
-        the ``TeamAssigned`` field set (proposed).
+        the ``AssignedTeam`` field set (proposed).
     :param gh_sprint_items: list of GitHub project sprint items.
     :param gh_proposed_items: list of GitHub project proposed items.
     :param dry: if ``True``, only show what would be done without
@@ -460,7 +460,7 @@ def main(sprint: str, dry: bool, yaml_file: IO[str]) -> None:
     Reads GitHub sprint items in YAML format (from sprint-overview --yaml)
     from YAML_FILE or stdin and synchronizes them with the Jira sprint.
     GitHub proposed items are synchronized with the Jira backlog, items
-    in the sprint and proposed items have the ``TeamAssigned`` field set.
+    in the sprint and proposed items have the ``AssignedTeam`` field set.
     Removed items are moved to the backlog and have the field cleared,
     new items are added, no status changes are performed.
 
