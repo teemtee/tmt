@@ -322,11 +322,19 @@ class SprintSync:
         self.sprint_field = find_field_id(jira, JIRA_SPRINT_FIELD)
 
         self.gh_sprint_by_url = {item.url: item for item in gh_sprint_items}
-        gh_proposed_by_url = {item.url: item for item in gh_proposed_items}
-        self.gh_items_by_url = {**gh_proposed_by_url, **self.gh_sprint_by_url}
+        self.gh_proposed_by_url = {item.url: item for item in gh_proposed_items}
+        self.gh_items_by_url = {**self.gh_proposed_by_url, **self.gh_sprint_by_url}
 
-        # GitHub items not yet matched to a Jira issue
-        self.urls_to_process = set(self.gh_items_by_url.keys())
+        # GitHub items not yet matched to a Jira issue. A URL listed in
+        # both inputs is kept in the sprint only, so it is processed once.
+        self.sprint_urls_to_process = set(self.gh_sprint_by_url.keys())
+        self.proposed_urls_to_process = set(self.gh_proposed_by_url.keys())
+        for url in sorted(self.sprint_urls_to_process & self.proposed_urls_to_process):
+            click.echo(
+                f"Warning: '{url}' is in both the sprint and proposed. Keeping the sprint entry.",
+                err=True,
+            )
+            self.proposed_urls_to_process.remove(url)
 
         # Scheduled changes, applied at the very end
         self.to_set: list[Issue] = []
@@ -378,21 +386,24 @@ class SprintSync:
             # the field set.
             sync_item.notes = self.set_team(issue)
             sync_item.decision = "lost"
-        elif url in self.urls_to_process:
-            # GitHub says this item should be either in the sprint or in
-            # proposed. Remove it from the queue so that phase 3 does not
+        elif url in self.sprint_urls_to_process:
+            # GitHub says this item should be in the sprint.
+            # Remove it from the queue so that phase 3 does not
             # look it up again.
-            self.urls_to_process.remove(url)
-            # In both cases the issue should have the field set.
+            self.sprint_urls_to_process.remove(url)
+            # Issue should have the field set.
             sync_item.notes = self.set_team(issue)
-            if url in self.gh_sprint_by_url:
-                # Still in the sprint on GitHub, nothing else to do.
-                sync_item.decision = "keep"
-            else:
-                # Moved from the sprint to proposed.
-                self.to_backlog.append(issue)
-                sync_item.notes = ["move to backlog", *sync_item.notes]
-                sync_item.decision = "drop"
+            # Still in the sprint on GitHub, nothing else to do.
+            sync_item.decision = "keep"
+        elif url in self.proposed_urls_to_process:
+            # GitHub says this item should be in proposed.
+            self.proposed_urls_to_process.remove(url)
+            # Issue should have the field set.
+            sync_item.notes = self.set_team(issue)
+            # Moved from the sprint to proposed.
+            self.to_backlog.append(issue)
+            sync_item.notes = ["move to backlog", *sync_item.notes]
+            sync_item.decision = "drop"
         else:
             # GitHub says it's neither in the sprint nor in proposed (or
             # it is a duplicate of an already matched issue). Move it to
@@ -419,16 +430,16 @@ class SprintSync:
             # proposed. Leave it alone, nothing is changed.
             sync_item.notes = ["left untouched"]
             sync_item.decision = "lost"
-        elif url in self.urls_to_process:
-            self.urls_to_process.remove(url)
-            if url in self.gh_sprint_by_url:
-                # Moved from proposed to the sprint.
-                self.to_sprint.append(issue)
-                sync_item.notes = ["add to sprint"]
-                sync_item.decision = "add "
-            else:
-                # Still proposed on GitHub, nothing to do
-                sync_item.decision = "keep"
+        elif url in self.sprint_urls_to_process:
+            # Moved from proposed to the sprint.
+            self.sprint_urls_to_process.remove(url)
+            self.to_sprint.append(issue)
+            sync_item.notes = ["add to sprint"]
+            sync_item.decision = "add "
+        elif url in self.proposed_urls_to_process:
+            # Still proposed on GitHub, nothing to do
+            self.proposed_urls_to_process.remove(url)
+            sync_item.decision = "keep"
         else:
             # No longer proposed and not in the sprint either. It stays
             # in the backlog, but the field is cleared to make it
@@ -440,7 +451,7 @@ class SprintSync:
 
     def sync_missing_items(self) -> None:
         """Find Jira issues for the remaining GitHub items"""
-        for url in sorted(self.urls_to_process):
+        for url in sorted({*self.sprint_urls_to_process, *self.proposed_urls_to_process}):
             self.sync_missing_item(url)
 
     def sync_missing_item(self, url: str) -> None:
@@ -474,7 +485,7 @@ class SprintSync:
             notes = ["add to sprint", *self.set_team(issue)]
             if foreign:
                 notes.append(f"moved from sprint {', '.join(foreign)}")
-        else:
+        elif url in self.gh_proposed_by_url:
             # GitHub says it's in proposed. It should be in the backlog
             # with the field set.
             decision = "keep"
@@ -484,6 +495,8 @@ class SprintSync:
                 decision = "drop"
                 self.to_backlog.append(issue)
                 notes = [f"move from sprint {', '.join(foreign)} to backlog", *notes]
+        else:
+            raise AssertionError(f"Unexpected GitHub item URL: {url}")
 
         SyncItem(issue.key, decision, issue.fields.summary, url, duplicates, notes).show()
 
