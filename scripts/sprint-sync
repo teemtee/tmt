@@ -370,27 +370,29 @@ class SprintSync:
     def sync_sprint_item(self, issue: Issue) -> None:
         """Decide what to do with a single issue from the Jira sprint"""
         url = get_upstream_url(self.jira, issue)
-        summary = issue.fields.summary
+        sync_item = SyncItem(issue.key, "", issue.fields.summary, url=url, notes=[])
 
         if not url:
             # Everything in the sprint must have the field set
-            notes = self.set_team(issue)
-            SyncItem(issue.key, "lost", summary, notes=notes).show()
+            sync_item.notes = self.set_team(issue)
+            sync_item.decision = "lost"
         elif url in self.urls_to_process:
             self.urls_to_process.remove(url)
+            sync_item.notes = self.set_team(issue)
             # Item is in the sprint or proposed, set the field
-            notes = self.set_team(issue)
             if url in self.gh_sprint_by_url:
-                SyncItem(issue.key, "keep", summary, url, notes=notes).show()
+                sync_item.decision = "keep"
             else:
                 # Moved from the sprint to proposed
                 self.to_backlog.append(issue)
-                notes = ["move to backlog", *notes]
-                SyncItem(issue.key, "drop", summary, url, notes=notes).show()
+                sync_item.notes = ["move to backlog", *sync_item.notes]
+                sync_item.decision = "drop"
         else:
             self.to_backlog.append(issue)
-            notes = ["move to backlog", *self.clear_team(issue)]
-            SyncItem(issue.key, "drop", summary, url, notes=notes).show()
+            sync_item.notes = ["move to backlog", *self.clear_team(issue)]
+            sync_item.decision = "drop"
+
+        sync_item.show()
 
     def sync_backlog_items(self, issues: list[Issue]) -> None:
         """Check existing Jira backlog items — keep, add to sprint or clear"""
@@ -400,20 +402,24 @@ class SprintSync:
     def sync_backlog_item(self, issue: Issue) -> None:
         """Decide what to do with a single proposed issue from the backlog"""
         url = get_upstream_url(self.jira, issue)
-        summary = issue.fields.summary
+        sync_item = SyncItem(issue.key, "", issue.fields.summary, url=url, notes=[])
 
         if not url:
-            SyncItem(issue.key, "lost", summary, notes=["left untouched"]).show()
+            sync_item.notes = ["left untouched"]
+            sync_item.decision = "lost"
         elif url in self.urls_to_process:
             self.urls_to_process.remove(url)
             if url in self.gh_sprint_by_url:
                 self.to_sprint.append(issue)
-                SyncItem(issue.key, "add ", summary, url, notes=["add to sprint"]).show()
+                sync_item.notes = ["add to sprint"]
+                sync_item.decision = "add "
             else:
-                SyncItem(issue.key, "keep", summary, url).show()
+                sync_item.decision = "keep"
         else:
-            notes = self.clear_team(issue)
-            SyncItem(issue.key, "drop", summary, url, notes=notes).show()
+            sync_item.notes = self.clear_team(issue)
+            sync_item.decision = "drop"
+
+        sync_item.show()
 
     def sync_missing_items(self) -> None:
         """Find Jira issues for the remaining GitHub items"""
