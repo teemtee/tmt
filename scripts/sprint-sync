@@ -373,21 +373,31 @@ class SprintSync:
         sync_item = SyncItem(issue.key, "", issue.fields.summary, url=url, notes=[])
 
         if not url:
-            # Everything in the sprint must have the field set
+            # No upstream link, we cannot tell what GitHub wants for
+            # this issue. Leave it in the sprint but make sure it has
+            # the field set.
             sync_item.notes = self.set_team(issue)
             sync_item.decision = "lost"
         elif url in self.urls_to_process:
+            # GitHub says this item should be either in the sprint or in
+            # proposed. Remove it from the queue so that phase 3 does not
+            # look it up again.
             self.urls_to_process.remove(url)
+            # In both cases the issue should have the field set.
             sync_item.notes = self.set_team(issue)
-            # Item is in the sprint or proposed, set the field
             if url in self.gh_sprint_by_url:
+                # Still in the sprint on GitHub, nothing else to do.
                 sync_item.decision = "keep"
             else:
-                # Moved from the sprint to proposed
+                # Moved from the sprint to proposed.
                 self.to_backlog.append(issue)
                 sync_item.notes = ["move to backlog", *sync_item.notes]
                 sync_item.decision = "drop"
         else:
+            # GitHub says it's neither in the sprint nor in proposed (or
+            # it is a duplicate of an already matched issue). Move it to
+            # the backlog and clear the field to make it a regular
+            # backlog item.
             self.to_backlog.append(issue)
             sync_item.notes = ["move to backlog", *self.clear_team(issue)]
             sync_item.decision = "drop"
@@ -405,17 +415,24 @@ class SprintSync:
         sync_item = SyncItem(issue.key, "", issue.fields.summary, url=url, notes=[])
 
         if not url:
+            # No upstream link, so we cannot tell whether it is still
+            # proposed. Leave it alone, nothing is changed.
             sync_item.notes = ["left untouched"]
             sync_item.decision = "lost"
         elif url in self.urls_to_process:
             self.urls_to_process.remove(url)
             if url in self.gh_sprint_by_url:
+                # Moved from proposed to the sprint.
                 self.to_sprint.append(issue)
                 sync_item.notes = ["add to sprint"]
                 sync_item.decision = "add "
             else:
+                # Still proposed on GitHub, nothing to do
                 sync_item.decision = "keep"
         else:
+            # No longer proposed and not in the sprint either. It stays
+            # in the backlog, but the field is cleared to make it
+            # a regular backlog item.
             sync_item.notes = self.clear_team(issue)
             sync_item.decision = "drop"
 
@@ -428,27 +445,42 @@ class SprintSync:
 
     def sync_missing_item(self, url: str) -> None:
         """Find and schedule the Jira issue for a single GitHub item"""
+
+        # This GitHub item was not found among the issues in the Jira
+        # sprint or proposed backlog. The Jira issue is either in the
+        # regular backlog (no ``AssignedTeam`` set), in another sprint,
+        # or it does not exist at all.
+
         github_item = self.gh_items_by_url[url]
         jira_issues = find_jira_issues(self.jira, github_item)
 
         if not jira_issues:
+            #  No Jira issue for this item, nothing we can do.
             SyncItem("???", "miss", github_item.title, url).show()
             return
 
+        # Use the issue with the lowest key, other issues linked to the
+        # same upstream item are reported as duplicates.
         issue = jira_issues[0]
         duplicates = [duplicate.key for duplicate in jira_issues[1:]] or None
+        # Active or future sprints other than the selected one.
         foreign = self.other_sprints(issue)
 
         if url in self.gh_sprint_by_url:
+            # GitHub says it's in the sprint. Add it to the Jira
+            # sprint and set the field.
             decision = "add "
             self.to_sprint.append(issue)
             notes = ["add to sprint", *self.set_team(issue)]
             if foreign:
                 notes.append(f"moved from sprint {', '.join(foreign)}")
         else:
+            # GitHub says it's in proposed. It should be in the backlog
+            # with the field set.
             decision = "keep"
             notes = self.set_team(issue)
             if foreign:
+                # The issue is in another Jira sprint, move it to the backlog.
                 decision = "drop"
                 self.to_backlog.append(issue)
                 notes = [f"move from sprint {', '.join(foreign)} to backlog", *notes]
