@@ -285,158 +285,203 @@ def find_jira_issues(
     return sort_by_key(matched)
 
 
-def sync_sprint(
-    jira: JIRA,
-    sprint_id: int,
-    jira_sprint_items: list[Issue],
-    jira_backlog_items: list[Issue],
-    gh_sprint_items: list[Item],
-    gh_proposed_items: list[Item],
-    dry: bool = False,
-) -> None:
+class SprintSync:
     """
-    Sync Jira sprint and backlog items with GitHub items.
+    Sync a Jira sprint and backlog with GitHub sprint and proposed items.
 
     Issues in the sprint and proposed issues in the backlog get the
     ``AssignedTeam`` field set. Issues dropped from the sprint or from
-    proposed are moved to the ``backlog`` and have the ``AssignedTeam``
+    proposed are moved to the backlog and have the ``AssignedTeam``
     field cleared. Issues in other Jira sprints are never touched,
     unless GitHub puts them into the selected sprint or Proposed.
-
-    :param jira: authenticated Jira client.
-    :param sprint_id: ID of the sprint.
-    :param jira_sprint_items: list of Jira issues currently in the sprint.
-    :param jira_backlog_items: list of Jira backlog issues with
-        the ``AssignedTeam`` field set (proposed).
-    :param gh_sprint_items: list of GitHub project sprint items.
-    :param gh_proposed_items: list of GitHub project proposed items.
-    :param dry: if ``True``, only show what would be done without
-        making any changes.
     """
 
-    team_field = find_field_id(jira, JIRA_TEAM_FIELD)
-    sprint_field = find_field_id(jira, JIRA_SPRINT_FIELD)
+    def __init__(
+        self,
+        jira: JIRA,
+        sprint_name: str,
+        gh_sprint_items: list[Item],
+        gh_proposed_items: list[Item],
+        dry: bool = False,
+    ) -> None:
+        """
+        :param jira: authenticated Jira client.
+        :param sprint_name: name of the Jira sprint.
+        :param gh_sprint_items: list of GitHub project sprint items.
+        :param gh_proposed_items: list of GitHub project proposed items.
+        :param dry: if ``True``, only show what would be done without
+            making any changes.
+        """
 
-    gh_sprint_by_url = {item.url: item for item in gh_sprint_items}
-    gh_proposed_by_url = {item.url: item for item in gh_proposed_items}
-    gh_items_by_url = {**gh_proposed_by_url, **gh_sprint_by_url}
-    urls_to_process = set(gh_items_by_url.keys())
+        self.jira = jira
+        self.sprint_name = sprint_name
+        self.dry = dry
 
-    to_set: list[Issue] = []
-    to_clear: list[Issue] = []
-    to_backlog: list[Issue] = []
-    to_sprint: list[Issue] = []
+        self.sprint_id = find_sprint_id(jira, sprint_name)
+        self.team_field = find_field_id(jira, JIRA_TEAM_FIELD)
+        self.sprint_field = find_field_id(jira, JIRA_SPRINT_FIELD)
 
-    def is_team_set(issue: Issue) -> bool:
-        value = getattr(issue.fields, team_field, None)
+        self.gh_sprint_by_url = {item.url: item for item in gh_sprint_items}
+        gh_proposed_by_url = {item.url: item for item in gh_proposed_items}
+        self.gh_items_by_url = {**gh_proposed_by_url, **self.gh_sprint_by_url}
+
+        # GitHub items not yet matched to a Jira issue
+        self.urls_to_process = set(self.gh_items_by_url.keys())
+
+        # Scheduled changes, applied at the very end
+        self.to_set: list[Issue] = []
+        self.to_clear: list[Issue] = []
+        self.to_backlog: list[Issue] = []
+        self.to_sprint: list[Issue] = []
+
+    def is_team_set(self, issue: Issue) -> bool:
+        """Check whether the issue has our team value set"""
+        value = getattr(issue.fields, self.team_field, None)
         return bool(getattr(value, "value", value) == JIRA_TEAM_VALUE)
 
-    def set_team(issue: Issue) -> list[str]:
+    def set_team(self, issue: Issue) -> list[str]:
         """Schedule setting the team field, return notes for the report"""
-        if is_team_set(issue):
+        if self.is_team_set(issue):
             return []
-        to_set.append(issue)
+        self.to_set.append(issue)
         return [f"set {JIRA_TEAM_FIELD}"]
 
-    def clear_team(issue: Issue) -> list[str]:
+    def clear_team(self, issue: Issue) -> list[str]:
         """Schedule clearing the team field, return notes for the report"""
-        if not is_team_set(issue):
+        if not self.is_team_set(issue):
             return []
-        to_clear.append(issue)
+        self.to_clear.append(issue)
         return [f"clear {JIRA_TEAM_FIELD}"]
 
-    def other_sprints(issue: Issue) -> list[str]:
+    def other_sprints(self, issue: Issue) -> list[str]:
         """Names of active or future sprints other than the selected one"""
-        sprints: list[Any] = getattr(issue.fields, sprint_field, None) or []
+        sprints: list[Any] = getattr(issue.fields, self.sprint_field, None) or []
         return [
             sprint.name
             for sprint in sprints
-            if sprint.state in ("active", "future") and sprint.id != sprint_id
+            if sprint.state in ("active", "future") and sprint.id != self.sprint_id
         ]
 
-    # Step 1: Check existing Jira sprint items — keep or move to backlog
-    for jira_item in jira_sprint_items:
-        url = get_upstream_url(jira, jira_item)
-        summary = jira_item.fields.summary
+    def sync_sprint_items(self, issues: list[Issue]) -> None:
+        """Check existing Jira sprint items — keep or move to backlog"""
+        for issue in issues:
+            self.sync_sprint_item(issue)
+
+    def sync_sprint_item(self, issue: Issue) -> None:
+        """Decide what to do with a single issue from the Jira sprint"""
+        url = get_upstream_url(self.jira, issue)
+        summary = issue.fields.summary
 
         if not url:
             # Everything in the sprint must have the field set
-            notes = set_team(jira_item)
-            SyncItem(jira_item.key, "lost", summary, notes=notes).show()
-        elif url in urls_to_process:
-            urls_to_process.remove(url)
+            notes = self.set_team(issue)
+            SyncItem(issue.key, "lost", summary, notes=notes).show()
+        elif url in self.urls_to_process:
+            self.urls_to_process.remove(url)
             # Item is in the sprint or proposed, set the field
-            notes = set_team(jira_item)
-            if url in gh_sprint_by_url:
-                SyncItem(jira_item.key, "keep", summary, url, notes=notes).show()
+            notes = self.set_team(issue)
+            if url in self.gh_sprint_by_url:
+                SyncItem(issue.key, "keep", summary, url, notes=notes).show()
             else:
                 # Moved from the sprint to proposed
-                to_backlog.append(jira_item)
+                self.to_backlog.append(issue)
                 notes = ["move to backlog", *notes]
-                SyncItem(jira_item.key, "drop", summary, url, notes=notes).show()
+                SyncItem(issue.key, "drop", summary, url, notes=notes).show()
         else:
-            to_backlog.append(jira_item)
-            notes = ["move to backlog", *clear_team(jira_item)]
-            SyncItem(jira_item.key, "drop", summary, url, notes=notes).show()
+            self.to_backlog.append(issue)
+            notes = ["move to backlog", *self.clear_team(issue)]
+            SyncItem(issue.key, "drop", summary, url, notes=notes).show()
 
-    # Step 2: Check existing Jira backlog items — keep, add to sprint or clear
-    for jira_item in jira_backlog_items:
-        url = get_upstream_url(jira, jira_item)
-        summary = jira_item.fields.summary
+    def sync_backlog_items(self, issues: list[Issue]) -> None:
+        """Check existing Jira backlog items — keep, add to sprint or clear"""
+        for issue in issues:
+            self.sync_backlog_item(issue)
+
+    def sync_backlog_item(self, issue: Issue) -> None:
+        """Decide what to do with a single proposed issue from the backlog"""
+        url = get_upstream_url(self.jira, issue)
+        summary = issue.fields.summary
 
         if not url:
-            SyncItem(jira_item.key, "lost", summary, notes=["left untouched"]).show()
-        elif url in urls_to_process:
-            urls_to_process.remove(url)
-            if url in gh_sprint_by_url:
-                to_sprint.append(jira_item)
-                SyncItem(jira_item.key, "add ", summary, url, notes=["add to sprint"]).show()
+            SyncItem(issue.key, "lost", summary, notes=["left untouched"]).show()
+        elif url in self.urls_to_process:
+            self.urls_to_process.remove(url)
+            if url in self.gh_sprint_by_url:
+                self.to_sprint.append(issue)
+                SyncItem(issue.key, "add ", summary, url, notes=["add to sprint"]).show()
             else:
-                SyncItem(jira_item.key, "keep", summary, url).show()
+                SyncItem(issue.key, "keep", summary, url).show()
         else:
-            notes = clear_team(jira_item)
-            SyncItem(jira_item.key, "drop", summary, url, notes=notes).show()
+            notes = self.clear_team(issue)
+            SyncItem(issue.key, "drop", summary, url, notes=notes).show()
 
-    # Step 3: Find missing GitHub items
-    for url in sorted(urls_to_process):
-        github_item = gh_items_by_url[url]
-        jira_issues = find_jira_issues(jira, github_item)
+    def sync_missing_items(self) -> None:
+        """Find Jira issues for the remaining GitHub items"""
+        for url in sorted(self.urls_to_process):
+            self.sync_missing_item(url)
+
+    def sync_missing_item(self, url: str) -> None:
+        """Find and schedule the Jira issue for a single GitHub item"""
+        github_item = self.gh_items_by_url[url]
+        jira_issues = find_jira_issues(self.jira, github_item)
 
         if not jira_issues:
             SyncItem("???", "miss", github_item.title, url).show()
-            continue
+            return
 
-        jira_item = jira_issues[0]
-        duplicates = [issue.key for issue in jira_issues[1:]] or None
-        foreign = other_sprints(jira_item)
-        notes = []
+        issue = jira_issues[0]
+        duplicates = [duplicate.key for duplicate in jira_issues[1:]] or None
+        foreign = self.other_sprints(issue)
 
-        if url in gh_sprint_by_url:
+        if url in self.gh_sprint_by_url:
             decision = "add "
-            to_sprint.append(jira_item)
-            notes = ["add to sprint", *set_team(jira_item)]
+            self.to_sprint.append(issue)
+            notes = ["add to sprint", *self.set_team(issue)]
             if foreign:
                 notes.append(f"moved from sprint {', '.join(foreign)}")
         else:
             decision = "keep"
-            notes = set_team(jira_item)
+            notes = self.set_team(issue)
             if foreign:
                 decision = "drop"
-                to_backlog.append(jira_item)
+                self.to_backlog.append(issue)
                 notes = [f"move from sprint {', '.join(foreign)} to backlog", *notes]
 
-        SyncItem(jira_item.key, decision, jira_item.fields.summary, url, duplicates, notes).show()
+        SyncItem(issue.key, decision, issue.fields.summary, url, duplicates, notes).show()
 
-    # Step 4: Apply changes
-    if not dry:
-        for issue in to_set:
-            issue.update(fields={team_field: {"value": JIRA_TEAM_VALUE}})
-        for keys in chunked_keys(to_backlog):
-            jira.move_to_backlog(keys)
-        for keys in chunked_keys(to_sprint):
-            jira.add_issues_to_sprint(sprint_id, keys)
-        for issue in to_clear:
-            issue.update(fields={team_field: None})
+    def apply(self) -> None:
+        """
+        Apply scheduled changes unless in dry mode
+
+        The field is set before an issue enters the sprint and cleared
+        after it leaves, so that every issue in the sprint has the
+        field set at all times.
+        """
+        if self.dry:
+            return
+
+        for issue in self.to_set:
+            issue.update(fields={self.team_field: {"value": JIRA_TEAM_VALUE}})
+        for keys in chunked_keys(self.to_backlog):
+            self.jira.move_to_backlog(keys)
+        for keys in chunked_keys(self.to_sprint):
+            self.jira.add_issues_to_sprint(self.sprint_id, keys)
+        for issue in self.to_clear:
+            issue.update(fields={self.team_field: None})
+
+    def run(self) -> None:
+        """Fetch Jira items, decide what to change and apply the changes"""
+        sprint_issues = fetch_jira_items(self.jira, self.sprint_name)
+        backlog_issues = fetch_jira_backlog_items(self.jira)
+
+        # Phase 1: issues currently in the Jira sprint
+        self.sync_sprint_items(sprint_issues)
+        # Phase 2: issues currently proposed in the Jira backlog
+        self.sync_backlog_items(backlog_issues)
+        # Phase 3: GitHub items not found in the Jira sprint or proposed
+        self.sync_missing_items()
+        # Phase 4: apply the scheduled changes
+        self.apply()
 
 
 @click.command()
@@ -484,13 +529,10 @@ def main(sprint: str, dry: bool, yaml_file: IO[str]) -> None:
 
     jira = connect_to_jira()
 
-    sprint_id = find_sprint_id(jira, sprint_name)
     github_items = load_github_items(yaml_file)
     proposed_items = fetch_sprint_items(GITHUB_PROPOSED_SPRINT)
-    jira_items = fetch_jira_items(jira, sprint_name)
-    backlog_items = fetch_jira_backlog_items(jira)
 
-    sync_sprint(jira, sprint_id, jira_items, backlog_items, github_items, proposed_items, dry=dry)
+    SprintSync(jira, sprint_name, github_items, proposed_items, dry=dry).run()
 
 
 if __name__ == "__main__":
