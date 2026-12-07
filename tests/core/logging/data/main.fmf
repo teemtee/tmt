@@ -1,0 +1,43 @@
+/plan:
+    discover:
+      - how: fmf
+        name: discover-greetings
+        summary: Discover all greeting tests
+        filter: tag:greeting
+    provision:
+      - how: container
+        image: fedora:fresh
+    prepare:
+      - how: shell
+        name: prepare-folder
+        summary: Prepare the greetings folder
+        script: mkdir $TMT_PLAN_DATA/greetings && echo created
+      - how: install
+        name: install-tree
+        summary: Install the tree package
+        package: tree
+    execute:
+        how: tmt
+    finish:
+        how: shell
+        name: list-greetings
+        summary: List all greetings
+        script: tree $TMT_PLAN_DATA
+
+/test:
+    /hi:
+        summary: Say hi
+        test: echo hi && touch $TMT_PLAN_DATA/greetings/hi
+        order: 1
+        tag: greeting
+
+    /bye:
+        summary: Say bye
+        test: echo bye && touch $TMT_PLAN_DATA/greetings/bye && exit 1
+        order: 2
+        tag: greeting
+
+    /sleep:
+        summary: Have a rest
+        test: echo do nothing
+        order: 3

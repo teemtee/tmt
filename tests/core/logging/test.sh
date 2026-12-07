@@ -25,7 +25,7 @@ rlJournalStart
     rlPhaseEnd
 
     rlPhaseStartTest "Verify --quiet suppresses all logging"
-        rlRun "pushd data"
+        rlRun "pushd invalid"
 
         rlRun -s "tmt test show"
         rlAssertGrep "warn: /tests: - 'non-existent-key' does not match any of the regexes" "$rlRun_LOG"
