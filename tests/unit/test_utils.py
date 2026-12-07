@@ -1046,7 +1046,6 @@ def test_wait_deadline_already_passed(root_logger):
     ticks = []
     deadline = Deadline.from_seconds(-86400)
 
-    # The overrun is expressed in seconds, not days.
     assert deadline.time_over == timedelta(seconds=86400)
 
     with pytest.raises(WaitingTimedOutError):
