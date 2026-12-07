@@ -17,7 +17,8 @@ Sync a Jira sprint with GitHub sprint items.
 import os
 import re
 import sys
-from typing import IO, Any, Iterator, Optional, cast
+from collections.abc import Iterator
+from typing import IO, Any, Optional, cast
 
 import click
 import jinja2
