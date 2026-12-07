@@ -163,15 +163,19 @@ def fetch_jira_backlog_items(jira: JIRA) -> list[Issue]:
     return items
 
 
-def load_github_items(source: IO[str]) -> list[Item]:
+def load_github_items(source: str | IO[str]) -> list[Item]:
     """
     Load GitHub sprint items in sprint-overview --yaml format.
 
-    :param source: a file-like object to read YAML from.
+    :param source: a path to a YAML file, or a file-like object to read from.
     :returns: a list of sprint items
     """
 
-    data = YAML().load(source)
+    if isinstance(source, str):
+        with open(source, encoding="utf-8") as github_file:
+            data = YAML().load(github_file)
+    else:
+        data = YAML().load(source)
 
     if not isinstance(data, list):
         click.echo(f"Invalid input data:\n{data}", err=True)
@@ -544,27 +548,43 @@ class SprintSync:
     help="Name of the sprint, e.g. 'TMT Sprint 11'.",
 )
 @click.option(
+    "--proposed",
+    metavar='PATH',
+    default=None,
+    required=False,
+    help="""
+        Path to a file containing proposed items in YAML format
+        (from sprint-overview --yaml). If not provided, the proposed
+        items are fetched from GitHub.
+        """,
+)
+@click.option(
     "--dry",
     is_flag=True,
     default=False,
     help="Only show what would be done without making any changes.",
 )
 @click.argument("yaml_file", default="-", type=click.File())
-def main(sprint: str, dry: bool, yaml_file: IO[str]) -> None:
+def main(sprint: str, proposed: Optional[str], dry: bool, yaml_file: IO[str]) -> None:
     """
     Sync a Jira sprint items with GitHub sprint items.
 
     Reads GitHub sprint items in YAML format (from sprint-overview --yaml)
     from YAML_FILE or stdin and synchronizes them with the Jira sprint.
-    GitHub proposed items are synchronized with the Jira backlog, items
-    in the sprint and proposed items have the ``AssignedTeam`` field set.
-    Removed items are moved to the backlog and have the field cleared,
-    new items are added, no status changes are performed.
+    GitHub proposed items are synchronized with the Jira backlog. By
+    default they are fetched from GitHub. ``--proposed PATH`` loads them
+    from a YAML file in the same format. Items in the sprint and proposed
+    items have the ``AssignedTeam`` field set. Removed items are moved to
+    the backlog and have the field cleared, new items are added, no status
+    changes are performed.
 
     Example usage:
 
     \b
         ./sprint-overview --sprint 'Sprint 11' --yaml | ./sprint-sync --sprint 'Sprint 11'
+
+    \b
+        ./sprint-sync --sprint 'Sprint 11' --proposed proposed.yaml sprint.yaml
 
     Authentication is configured via environment variables:
 
@@ -582,7 +602,10 @@ def main(sprint: str, dry: bool, yaml_file: IO[str]) -> None:
     jira = connect_to_jira()
 
     github_items = load_github_items(yaml_file)
-    proposed_items = fetch_sprint_items(GITHUB_PROPOSED_SPRINT)
+    if proposed:
+        proposed_items = load_github_items(proposed)
+    else:
+        proposed_items = fetch_sprint_items(GITHUB_PROPOSED_SPRINT)
 
     SprintSync(jira, sprint_name, github_items, proposed_items, dry=dry).run()
 
