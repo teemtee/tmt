@@ -198,13 +198,25 @@ class Bootc(PackageManager[BootcEngine]):
 
     _engine_class = BootcEngine
 
-    # Invoke e.g. `bootc status`, and check if it returns "Booted image".
-    probe_command = ShellScript(
-        "type bootc && sudo bootc status && ((sudo bootc status --format yaml | grep -e 'booted: null' -e 'image: null') && exit 1 || exit 0)"  # noqa: E501
-    ).to_shell_command()
-
     # Needs to be bigger than priorities of `yum`, `dnf`, `dnf5` and `rpm-ostree`.
     probe_priority = 130
+
+    @classmethod
+    def get_probe_command(cls, *, sudo_prefix: str) -> Command:
+        """Probe bootc status using the guest's privilege escalation prefix."""
+
+        command = Command('bootc', 'status', '--format', 'yaml')
+
+        if sudo_prefix:
+            command = Command(sudo_prefix) + command
+
+        return ShellScript(
+            f"""
+            type bootc || exit 1
+            status=$({command}) || exit 1
+            ! echo "$status" | grep -e 'booted: null' -e 'image: null'
+            """
+        ).to_shell_command()
 
     def extract_package_name_from_package_manager_output(self, output: str) -> Iterator[str]:
         return self.guest.bootc_builder.extract_package_name_from_package_manager_output(output)
