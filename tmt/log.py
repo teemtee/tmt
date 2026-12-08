@@ -129,7 +129,7 @@ DEFAULT_TOPICS: set[Topic] = set()
 LABEL_FORMAT = '[{label}]'
 
 
-LoggableValue = Union[
+SingleLoggableValue = Union[
     str,
     dict[str, Any],
     int,
@@ -141,6 +141,7 @@ LoggableValue = Union[
     'tmt.utils.Command',
     'tmt.utils.ShellScript',
 ]
+LoggableValue = Union[SingleLoggableValue, list[SingleLoggableValue]]
 
 
 # TODO: this is an ugly hack, removing colors after they have been added...
