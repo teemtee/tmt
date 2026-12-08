@@ -333,16 +333,15 @@ class SprintSync:
         self.gh_proposed_by_url = {item.url: item for item in gh_proposed_items}
         self.gh_items_by_url = {**self.gh_proposed_by_url, **self.gh_sprint_by_url}
 
-        # GitHub items not yet matched to a Jira issue. A URL listed in
-        # both inputs is kept in the sprint only, so it is processed once.
+        # An item can't be in both the sprint and proposed.
+        overlap = self.gh_sprint_by_url.keys() & self.gh_proposed_by_url.keys()
+        assert not overlap, f"Items in both the sprint and proposed: {sorted(overlap)}"
+
+        # GitHub items not yet matched to a Jira issue. Phases 1 and 2
+        # remove the urls they find in Jira, whatever is left in the
+        # queues after them is looked up in phase 3.
         self.sprint_urls_to_process = set(self.gh_sprint_by_url.keys())
         self.proposed_urls_to_process = set(self.gh_proposed_by_url.keys())
-        for url in sorted(self.sprint_urls_to_process & self.proposed_urls_to_process):
-            click.echo(
-                f"Warning: '{url}' is in both the sprint and proposed. Keeping the sprint entry.",
-                err=True,
-            )
-            self.proposed_urls_to_process.remove(url)
 
         # Scheduled changes, applied at the very end
         self.to_set: list[Issue] = []
