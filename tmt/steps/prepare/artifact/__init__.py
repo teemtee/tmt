@@ -240,6 +240,9 @@ class PrepareArtifact(PreparePlugin[PrepareArtifactData]):
 
         outcome = super().go(guest=guest, environment=environment, logger=logger)
 
+        # TODO: typing, list of string is actually allowed and formatted quite nicely
+        logger.info("provide", self.data.provide, color="green", level=1)  # type: ignore[arg-type]
+
         if self.is_dry_run:
             return outcome
 
