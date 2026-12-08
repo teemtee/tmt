@@ -387,9 +387,8 @@ class SprintSync:
 
         if not url:
             # No upstream link, we cannot tell what GitHub wants for
-            # this issue. Leave it in the sprint but make sure it has
-            # the field set.
-            sync_item.notes = self.set_team(issue)
+            # this issue. Leave it in the sprint as it is.
+            sync_item.notes = ["left untouched"]
             sync_item.decision = "lost"
         elif url in self.sprint_urls_to_process:
             # GitHub says this item should be in the sprint.
