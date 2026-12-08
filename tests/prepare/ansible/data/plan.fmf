@@ -1,12 +1,13 @@
 provision:
     how: container
+    environment:
+        GUEST_VAR: value2
 execute:
     how: tmt
     script: echo fake
 
 environment:
-    SIMPLE: word
-    SPACES: several words with spaces
+    PLAN_VAR: value1
 
 prepare:
   - name: State before is valid (no file)
