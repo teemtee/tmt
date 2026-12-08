@@ -1396,7 +1396,9 @@ GuestDataT = TypeVar('GuestDataT', bound='GuestData')
 
 @container
 class GuestData(
-    SpecBasedContainer[tmt.steps._RawStepData, tmt.steps._RawStepData], SerializableContainer
+    SpecBasedContainer[tmt.steps._RawStepData, tmt.steps._RawStepData],
+    SerializableContainer,
+    tmt.steps._IsStepDataTrait,
 ):
     """
     Keys necessary to describe, create, save and restore a guest.
