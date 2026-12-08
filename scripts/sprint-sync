@@ -32,8 +32,11 @@ JIRA_SERVER = "https://redhat.atlassian.net/"
 JIRA_PROJECT = "TMT"
 JIRA_BOARD_ID = 1411
 
-JIRA_TEAM_FIELD = "AssignedTeam"
-JIRA_TEAM_VALUE = "rhel-arr-tmt"
+# Field used to mark items as planned
+JIRA_PLANNED_FIELD = "AssignedTeam"
+JIRA_PLANNED_VALUE = "rhel-arr-tmt"
+
+# Field used to mark items in a sprint
 JIRA_SPRINT_FIELD = "Sprint"
 
 # Jira limit for bulk backlog moves
@@ -151,7 +154,7 @@ def fetch_jira_backlog_items(jira: JIRA) -> list[Issue]:
     """
 
     query = (
-        f'project = "{JIRA_PROJECT}" AND "{JIRA_TEAM_FIELD}" = "{JIRA_TEAM_VALUE}" '
+        f'project = "{JIRA_PROJECT}" AND "{JIRA_PLANNED_FIELD}" = "{JIRA_PLANNED_VALUE}" '
         f"AND statusCategory != Done "
         f"AND (sprint is EMPTY OR sprint not in (openSprints(), futureSprints())) "
         f"ORDER BY key ASC"
@@ -323,7 +326,7 @@ class SprintSync:
         self.dry = dry
 
         self.sprint_id = find_sprint_id(jira, sprint_name)
-        self.team_field = find_field_id(jira, JIRA_TEAM_FIELD)
+        self.planned_field = find_field_id(jira, JIRA_PLANNED_FIELD)
         self.sprint_field = find_field_id(jira, JIRA_SPRINT_FIELD)
 
         self.gh_sprint_by_url = {item.url: item for item in gh_sprint_items}
@@ -347,24 +350,24 @@ class SprintSync:
         self.to_backlog: list[Issue] = []
         self.to_sprint: list[Issue] = []
 
-    def is_team_set(self, issue: Issue) -> bool:
-        """Check whether the issue has our team value set"""
-        value = getattr(issue.fields, self.team_field, None)
-        return bool(getattr(value, "value", value) == JIRA_TEAM_VALUE)
+    def is_planned(self, issue: Issue) -> bool:
+        """Check whether the issue is planned"""
+        value = getattr(issue.fields, self.planned_field, None)
+        return bool(getattr(value, "value", value) == JIRA_PLANNED_VALUE)
 
-    def set_team(self, issue: Issue) -> list[str]:
-        """Schedule setting the team field, return notes for the report"""
-        if self.is_team_set(issue):
+    def set_planned(self, issue: Issue) -> list[str]:
+        """Set the planned field, return notes for the report"""
+        if self.is_planned(issue):
             return []
         self.to_set.append(issue)
-        return [f"set {JIRA_TEAM_FIELD}"]
+        return [f"set {JIRA_PLANNED_FIELD}"]
 
-    def clear_team(self, issue: Issue) -> list[str]:
-        """Schedule clearing the team field, return notes for the report"""
-        if not self.is_team_set(issue):
+    def clear_planned(self, issue: Issue) -> list[str]:
+        """Clear the planned field, return notes for the report"""
+        if not self.is_planned(issue):
             return []
         self.to_clear.append(issue)
-        return [f"clear {JIRA_TEAM_FIELD}"]
+        return [f"clear {JIRA_PLANNED_FIELD}"]
 
     def other_sprints(self, issue: Issue) -> list[str]:
         """Names of active or future sprints other than the selected one"""
@@ -396,14 +399,14 @@ class SprintSync:
             # look it up again.
             self.sprint_urls_to_process.remove(url)
             # Issue should have the field set.
-            sync_item.notes = self.set_team(issue)
+            sync_item.notes = self.set_planned(issue)
             # Still in the sprint on GitHub, nothing else to do.
             sync_item.decision = "keep"
         elif url in self.proposed_urls_to_process:
             # GitHub says this item should be in proposed.
             self.proposed_urls_to_process.remove(url)
             # Issue should have the field set.
-            sync_item.notes = self.set_team(issue)
+            sync_item.notes = self.set_planned(issue)
             # Moved from the sprint to proposed.
             self.to_backlog.append(issue)
             sync_item.notes = ["move to backlog", *sync_item.notes]
@@ -414,7 +417,7 @@ class SprintSync:
             # the backlog and clear the field to make it a regular
             # backlog item.
             self.to_backlog.append(issue)
-            sync_item.notes = ["move to backlog", *self.clear_team(issue)]
+            sync_item.notes = ["move to backlog", *self.clear_planned(issue)]
             sync_item.decision = "drop"
 
         sync_item.show()
@@ -448,7 +451,7 @@ class SprintSync:
             # No longer proposed and not in the sprint either. It stays
             # in the backlog, but the field is cleared to make it
             # a regular backlog item.
-            sync_item.notes = self.clear_team(issue)
+            sync_item.notes = self.clear_planned(issue)
             sync_item.decision = "drop"
 
         sync_item.show()
@@ -486,14 +489,14 @@ class SprintSync:
             # sprint and set the field.
             decision = "add "
             self.to_sprint.append(issue)
-            notes = ["add to sprint", *self.set_team(issue)]
+            notes = ["add to sprint", *self.set_planned(issue)]
             if foreign:
                 notes.append(f"moved from sprint {', '.join(foreign)}")
         elif url in self.gh_proposed_by_url:
             # GitHub says it's in proposed. It should be in the backlog
             # with the field set.
             decision = "keep"
-            notes = self.set_team(issue)
+            notes = self.set_planned(issue)
             if foreign:
                 # The issue is in another Jira sprint, move it to the backlog.
                 decision = "drop"
@@ -516,13 +519,13 @@ class SprintSync:
             return
 
         for issue in self.to_set:
-            issue.update(fields={self.team_field: {"value": JIRA_TEAM_VALUE}})
+            issue.update(fields={self.planned_field: {"value": JIRA_PLANNED_VALUE}})
         for keys in chunked_keys(self.to_backlog):
             self.jira.move_to_backlog(keys)
         for keys in chunked_keys(self.to_sprint):
             self.jira.add_issues_to_sprint(self.sprint_id, keys)
         for issue in self.to_clear:
-            issue.update(fields={self.team_field: None})
+            issue.update(fields={self.planned_field: None})
 
     def run(self) -> None:
         """Fetch Jira items, decide what to change and apply the changes"""
