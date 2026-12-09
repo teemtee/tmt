@@ -1,0 +1,7 @@
+summary: Check cleared by an adjust rule should still be shown
+test: ./test.sh
+check: avc
+adjust:
+  - check: []
+    when: trigger is not defined or trigger != commit
+    because: regression coverage for issue #4629

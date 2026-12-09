@@ -383,6 +383,14 @@ def create_adjust_callback(logger: tmt.log.Logger) -> fmf.base.AdjustCallback:
             )
 
         else:
+            # Record pre-adjust values before fmf merges the rule (#4629)
+            pre_adjust: dict[str, Any] = getattr(node, '_tmt_pre_adjust', {})
+            for key in rule:
+                if key in fmf.base.ADJUST_CONTROL_KEYS:
+                    continue
+                pre_adjust.setdefault(key, copy.deepcopy(node.data.get(key)))
+            node._tmt_pre_adjust = pre_adjust
+
             logger.info(
                 f"Adjust rule applied to '{node.name}'",
                 tmt.utils.format_value(rule, key_color='cyan'),
@@ -1543,6 +1551,12 @@ class Test(
         except FileNotFoundError:
             self.warn(f"Manual test instructions file '{instructions_path}' not found.")
 
+    def _pre_adjust(self, key: str) -> Any:
+        """
+        Return a key's value before adjust rules were applied, or None.
+        """
+        return getattr(self.node, '_tmt_pre_adjust', {}).get(key)
+
     def show(self) -> None:
         """
         Show test details
@@ -1571,10 +1585,18 @@ class Test(
                     )
                 )
                 continue
-            if key == 'check' and value:
-                echo(
-                    tmt.utils.format(key, [check.to_spec() for check in cast(list[Check], value)])
-                )
+            if key == 'check':
+                if value:
+                    echo(
+                        tmt.utils.format(
+                            key, [check.to_spec() for check in cast(list[Check], value)]
+                        )
+                    )
+                else:
+                    # Value may have been cleared by an adjust rule (#4629)
+                    raw = self._pre_adjust(key)
+                    if raw:
+                        echo(tmt.utils.format(key, raw, key_color='yellow'))
                 continue
             if key == 'result':
                 echo(tmt.utils.format(key, value.value))

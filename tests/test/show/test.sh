@@ -76,6 +76,14 @@ rlJournalStart
         rlAssertGrep "Do this and that\." $rlRun_LOG
     rlPhaseEnd
 
+    rlPhaseStartTest "Show a check cleared by an adjust rule (#4629)"
+        rlRun -s "tmt tests show adjusted-check"
+        rlAssertGrep "check.*avc" $rlRun_LOG
+
+        rlRun -s "tmt -c trigger=commit tests show adjusted-check"
+        rlAssertGrep "check.*avc" $rlRun_LOG
+    rlPhaseEnd
+
     rlPhaseStartTest "List all tests by default"
         rlRun -s "tmt tests ls"
         rlAssertGrep "/tests/enabled" $rlRun_LOG
