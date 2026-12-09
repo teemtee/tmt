@@ -1,4 +1,5 @@
 summary: Verify plugin option precedence
+tier: 4
 description: |
     Verify that plugin options are correctly processed when provided through
     fmf, environment variables, and command line options.
