@@ -340,7 +340,8 @@ class CoredumpCheck(Check):
                     )
                     if matching_pattern:
                         logger.info(
-                            f"Ignoring crash in PID {pid} ({exe}) due to pattern match: '{matching_pattern.pattern}'"  # noqa: E501
+                            f"Ignoring crash in PID {pid} ({exe}) due to pattern match: '{matching_pattern.pattern}'",  # noqa: E501
+                            level=2,
                         )
                         # Log full crash info at debug level
                         logger.debug(f"Full ignored crash info: {crash_info}")

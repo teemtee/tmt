@@ -221,10 +221,8 @@ class GuestContainer(tmt.Guest):
         )
 
         try:
-            self.podman(
-                Command('network', 'create', self.network),
-                message=f"Create network '{self.network}'.",
-            )
+            self.debug(f"Create network '{self.network}'.", level=2)
+            self.podman(Command('network', 'create', self.network))
         except tmt.utils.RunError as err:
             if err.stderr and 'network already exists' in err.stderr:
                 # error string:
@@ -298,23 +296,21 @@ class GuestContainer(tmt.Guest):
         if self.container:
             self.primary_address = self.topology_address = self.container
 
-            self.info('primary address', self.primary_address, color='green', level=1)
-            self.info('topology address', self.topology_address, color='green', level=1)
+            self.info('primary address', self.primary_address, color='green', level=2)
+            self.info('topology address', self.topology_address, color='green', level=2)
 
             return
 
         self.container = self.primary_address = self.topology_address = self._tmt_name()
-        self.info('primary address', self.primary_address, color='green', level=1)
-        self.info('topology address', self.topology_address, color='green', level=1)
+        self.info('primary address', self.primary_address, color='green', level=2)
+        self.info('topology address', self.topology_address, color='green', level=2)
 
         # Check if the image is available
         assert self.image is not None
 
         try:
-            self.podman(
-                Command('image', 'exists', self.image),
-                message=f"Check for container image '{self.image}'.",
-            )
+            self.debug(f"Check for container image '{self.image}'.", level=2)
+            self.podman(Command('image', 'exists', self.image))
             needs_pull = False
         except tmt.utils.RunError:
             needs_pull = True
@@ -330,7 +326,7 @@ class GuestContainer(tmt.Guest):
                 self._logger,
             )
 
-        self.info('name', self.container, color='green', level=1)
+        self.info('name', self.container, color='green', level=2)
 
         additional_args = []
 
@@ -675,7 +671,7 @@ class GuestContainer(tmt.Guest):
             self.podman(
                 Command('container', 'stop', '--time', str(self.stop_time), self.container)
             )
-            logger.info('container', 'stopped', color='green')
+            logger.info('container', 'stopped', color='green', level=1)
 
     def remove(self) -> None:
         """
@@ -684,16 +680,14 @@ class GuestContainer(tmt.Guest):
 
         if self.container:
             self.podman(Command('container', 'rm', '-f', self.container))
-            self.info('container', 'removed', color='green')
+            self.info('container', 'removed', color='green', level=1)
 
         if self.network:
             # Will remove the network if there are no more containers attached to it.
             try:
-                self.podman(
-                    Command('network', 'rm', self.network),
-                    message=f"Remove network '{self.network}'.",
-                )
-                self.info('container', 'network removed', color='green')
+                self.debug(f"Remove network '{self.network}'.", level=2)
+                self.podman(Command('network', 'rm', self.network))
+                self.info('container', 'network removed', color='green', level=1)
             except tmt.utils.RunError as err:
                 if err.stderr and 'network is being used' in err.stderr:
                     # error string:

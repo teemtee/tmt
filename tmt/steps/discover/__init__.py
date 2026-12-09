@@ -332,7 +332,7 @@ class DiscoverPlugin(tmt.steps.GuestlessPlugin[DiscoverStepDataT, None]):
         :param url: URL of the remote source.
         :returns: Potential path to the metadata tree root within the fetched source.
         """
-        self.info('url', url, color='green')
+        self.info('url', url, color='green', level=1)
         if self.data.url_content_type == "git":
             self.debug(f"Clone '{url}' to '{self.test_dir}'.")
 
@@ -374,7 +374,7 @@ class DiscoverPlugin(tmt.steps.GuestlessPlugin[DiscoverStepDataT, None]):
 
         if path is None or path.resolve() == Path.cwd().resolve():
             return Path('')
-        self.info('path', path, color='green')
+        self.info('path', path, color='green', level=1)
         return path
 
     def checkout_ref(self) -> None:
@@ -402,7 +402,7 @@ class DiscoverPlugin(tmt.steps.GuestlessPlugin[DiscoverStepDataT, None]):
             raise tmt.utils.DiscoverError("Could not resolve dynamic reference") from error
 
         if ref:
-            self.info('ref', ref, color='green')
+            self.info('ref', ref, color='green', level=1)
             self.debug(f"Checkout ref '{ref}'.")
             self.run(Command('git', 'checkout', '-f', ref), cwd=self.test_dir)
 
@@ -413,7 +413,7 @@ class DiscoverPlugin(tmt.steps.GuestlessPlugin[DiscoverStepDataT, None]):
                     'commit-hash',
                     tmt.utils.git.git_hash(directory=self.test_dir, logger=self._logger),
                     color='green',
-                    level=1,
+                    level=2,
                 )
 
     def prune_tree(

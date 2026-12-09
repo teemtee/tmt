@@ -833,8 +833,8 @@ class ExecutePlugin(tmt.steps.Plugin[ExecuteStepDataT, None]):
         logger: tmt.log.Logger,
     ) -> None:
         self.go_prolog(logger)
-        logger.info('ignore-duration', self.data.ignore_duration, color='green', level=2)
-        logger.info('exit-first', self.data.exit_first, color='green', level=2)
+        logger.info('ignore-duration', self.data.ignore_duration, color='green', level=1)
+        logger.info('exit-first', self.data.exit_first, color='green', level=1)
 
     @property
     def discover(self) -> Union[Discover, 'DiscoverFmf']:
@@ -1442,9 +1442,6 @@ class Execute(tmt.steps.StepWithQueue[ExecuteStepData, None]):
         # Notify guests that the execute has completed.
         for guest in self.plan.provision.ready_guests:
             guest.on_step_complete(self)
-
-        # To separate "execute" from the follow-up logging visually
-        self.info('')
 
         # Give a summary, update status and save
         self.summary()

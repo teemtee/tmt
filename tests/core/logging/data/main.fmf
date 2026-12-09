@@ -6,7 +6,9 @@
         filter: tag:greeting
     provision:
       - how: container
-        image: fedora:fresh
+        name: provision-fedora
+        summary: Provision a Fedora container
+        image: fedora
     prepare:
       - how: shell
         name: prepare-folder

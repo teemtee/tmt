@@ -1636,7 +1636,7 @@ class GuestBeaker(tmt.guest.GuestSsh):
             self.info('guest', 'has been requested', color='green')
             self.job_id = f'J:{response["id"]}'
 
-        self.info('job id', self.job_id, color='green')
+        self.info('job id', self.job_id, color='green', level=2)
 
         # Track the previous state to only log when it changes
         previous_state = None
@@ -1689,8 +1689,8 @@ class GuestBeaker(tmt.guest.GuestSsh):
 
         self.primary_address = self.topology_address = guest_info['system']
 
-        self.info('primary address', self.primary_address, color='green', level=1)
-        self.info('topology address', self.topology_address, color='green', level=1)
+        self.info('primary address', self.primary_address, color='green', level=2)
+        self.info('topology address', self.topology_address, color='green', level=2)
 
         self.assert_reachable()
 

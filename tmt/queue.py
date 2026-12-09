@@ -207,7 +207,7 @@ class Task(abc.ABC, Generic[TaskResultT]):
                 inject_logger(self, unit, new_logger)
 
                 if multiple_units:
-                    new_logger.info('started', color='cyan')
+                    new_logger.debug('started', color='cyan', level=1)
 
                 # Submit each task/unit combination, and save the unit
                 # and logger for later.
@@ -223,7 +223,7 @@ class Task(abc.ABC, Generic[TaskResultT]):
                 new_logger = new_loggers[get_label(self, unit)]
 
                 if multiple_units:
-                    new_logger.info('finished', color='cyan')
+                    new_logger.debug('finished', color='cyan', level=1)
 
                 # `Future.result()` will either 1. reraise an exception the
                 # callable raised, if any, or 2. return whatever the callable
@@ -477,7 +477,7 @@ class Queue(list[TaskT]):
         return self._invoked_tasks + len(self)
 
     def show_tasks(self, label: str, logger: Logger) -> None:
-        logger.info(label, color='cyan')
+        logger.debug(label, color='cyan', level=1)
 
         if not self:
             return
@@ -489,10 +489,11 @@ class Queue(list[TaskT]):
         assert self._head_task_number is not None
 
         for task_number, task in enumerate(self, start=self._head_task_number):
-            task_logger.info(
+            task_logger.debug(
                 f'#{task_number}',
                 task.name,
                 color='cyan',
+                level=1,
             )
 
     def enqueue_task(self, task: TaskT) -> bool:
@@ -511,6 +512,7 @@ class Queue(list[TaskT]):
             self._logger.debug(
                 f'{self.name} queue: added task',
                 task.name,
+                level=2,
             )
 
             # Reorder the remaining tasks.
@@ -555,12 +557,11 @@ class Queue(list[TaskT]):
 
                 self._invoked_tasks += 1
 
-            self._logger.info('')
-
-            self._logger.info(
+            self._logger.debug(
                 f'{self.name} task #{task_number}',
                 task.name,
                 color='cyan',
+                level=1,
             )
 
             failed_tasks: list[TaskT] = []

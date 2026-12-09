@@ -4742,6 +4742,9 @@ class UpdatableMessage(contextlib.AbstractContextManager):  # type: ignore[type-
         return self
 
     def __exit__(self, *args: object) -> None:
+        if not self.enabled:
+            return
+
         if self.clear_on_exit:
             self.clear()
 

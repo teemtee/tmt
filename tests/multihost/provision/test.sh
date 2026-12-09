@@ -29,7 +29,7 @@ rlJournalStart
         rlAssertGrep "server" $guests
 
         # 2 guests were removed
-        rlRun "grep 'container: removed' $rlRun_LOG | wc -l > lines"
+        rlRun "grep 'container: removed' $run/log.txt | wc -l > lines"
         rlAssertGrep "2" lines
 
         rlRun "rm lines"
@@ -53,7 +53,7 @@ rlJournalStart
         rlAssertGrep "4" "lines"
 
         # 4 guests were removed
-        rlRun "grep 'container: removed' $rlRun_LOG | wc -l > lines"
+        rlRun "grep 'container: removed' $run/log.txt | wc -l > lines"
         rlAssertGrep "4" lines
 
         rlRun "rm lines"

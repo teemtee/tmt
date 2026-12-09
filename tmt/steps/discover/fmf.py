@@ -644,7 +644,7 @@ class DiscoverFmf(tmt.steps.discover.DiscoverPlugin[DiscoverFmfStepData]):
         else:
             assert fmf_root is not None  # narrow type
             directory = fmf_root
-        self.info('directory', directory, color='green')
+        self.info('directory', directory, color='green', level=2)
         self.debug(f"Copy '{directory}' to '{self.test_dir}'.")
         tmt.utils.filesystem.copy_tree(directory, self.test_dir, self._logger)
         return path
@@ -735,7 +735,7 @@ class DiscoverFmf(tmt.steps.discover.DiscoverPlugin[DiscoverFmfStepData]):
                 cwd=self.test_dir,
             )
             assert ref_commit.stdout is not None
-            self.info('modified-ref hash', ref_commit.stdout.strip(), color='green', level=1)
+            self.info('modified-ref hash', ref_commit.stdout.strip(), color='green', level=2)
             output = self.run(
                 Command(
                     'git', 'log', '--format=', '--stat', '--name-only', f"{modified_ref}..HEAD"

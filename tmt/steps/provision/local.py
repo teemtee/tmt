@@ -222,8 +222,8 @@ class GuestLocal(tmt.Guest):
 
         self.debug(f"Doing nothing to start guest '{self.primary_address}'.")
 
-        self.info('primary address', self.primary_address, color='green', level=1)
-        self.info('topology address', self.topology_address, color='green', level=1)
+        self.info('primary address', self.primary_address, color='green', level=2)
+        self.info('topology address', self.topology_address, color='green', level=2)
 
         self.assert_reachable()
 

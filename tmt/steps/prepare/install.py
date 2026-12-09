@@ -210,7 +210,7 @@ class PrepareInstall(tmt.steps.prepare.PreparePlugin[PrepareInstallData]):
 
         # Check rpm packages in local directories
         for directory in directories:
-            self.info('directory', directory, color='green')
+            self.info('directory', directory, color='green', level=1)
             if not directory.is_dir():
                 raise tmt.utils.PrepareError(f"Packages directory '{directory}' not found.")
             for filepath in directory.iterdir():
@@ -241,16 +241,10 @@ class PrepareInstall(tmt.steps.prepare.PreparePlugin[PrepareInstallData]):
         Show package info and return package names.
         """
 
-        # Show a brief summary by default
-        if not self.verbosity_level:
-            summary = fmf.utils.listed(installables, max=3)
-            self.info(title, summary, color='green')
-        # Provide a full list of packages in verbose mode
-        else:
-            summary = fmf.utils.listed(installables, 'package')
-            self.info(title, summary + ' requested', color='green')
-            for package in sorted(installables):
-                self.info(str(package), shift=1, level=1)
+        summary = fmf.utils.listed(installables, 'package')
+        self.info(title, summary + ' requested', color='green', level=1)
+        for package in sorted(installables):
+            self.info(str(package), shift=1, level=1)
 
         yield from installables
 

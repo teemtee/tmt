@@ -58,7 +58,7 @@ rlJournalStart
 
     plan=fmf/url/noref/nopath
     rlPhaseStartTest $plan
-        rlRun 'tmt run -dddvr discover plan --name $plan finish 2>&1 >/dev/null | tee output'
+        rlRun 'tmt run -dddvvr discover plan --name $plan finish 2>&1 >/dev/null | tee output'
         rlAssertGrep 'Cloning into' output
         rlAssertGrep "cloned-commit-hash: " output
         rlAssertGrep 'commit-hash' output
@@ -70,7 +70,7 @@ rlJournalStart
 
     plan=fmf/url/noref/path
     rlPhaseStartTest $plan
-        rlRun 'tmt run -dddvr discover plan --name $plan finish 2>&1 >/dev/null | tee output'
+        rlRun 'tmt run -dddvvr discover plan --name $plan finish 2>&1 >/dev/null | tee output'
         rlAssertGrep 'Cloning into' output
         rlAssertGrep "cloned-commit-hash: " output
         rlAssertNotGrep 'Checkout ref.*' output
@@ -81,7 +81,7 @@ rlJournalStart
 
     plan=fmf/url/ref/nopath
     rlPhaseStartTest $plan
-        rlRun 'tmt run -dddvr discover plan --name $plan finish 2>&1 >/dev/null | tee output'
+        rlRun 'tmt run -dddvvr discover plan --name $plan finish 2>&1 >/dev/null | tee output'
         rlAssertGrep 'Cloning into' output
         rlAssertGrep "cloned-commit-hash: " output
         rlAssertGrep 'Checkout ref.*5407fe5' output
@@ -94,7 +94,7 @@ rlJournalStart
 
     plan=fmf/url/ref/path
     rlPhaseStartTest $plan
-        rlRun 'tmt run -dddvr discover plan --name $plan finish 2>&1 >/dev/null | tee output'
+        rlRun 'tmt run -dddvvr discover plan --name $plan finish 2>&1 >/dev/null | tee output'
         rlAssertGrep 'Cloning into' output
         rlAssertGrep "cloned-commit-hash: " output
         rlAssertGrep 'Checkout ref.*eae4d52' output

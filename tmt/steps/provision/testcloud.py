@@ -960,7 +960,7 @@ class GuestTestcloud(tmt.GuestSsh):
             if key_type is not None:
                 command += Command("-t", key_type)
             self._run_guest_command(command, silent=True)
-            self.info('key', self.key[0], color='green', level=1)
+            self.info('key', self.key[0], color='green', level=2)
             public_key = (self.guest_workdir / f'{key_name}.pub').read_text()
 
         return public_key
@@ -1253,7 +1253,7 @@ class GuestTestcloud(tmt.GuestSsh):
         self._combine_hw_disk_size()
 
         if self.hardware:
-            self.info('effective hardware', self.hardware.to_spec(), color='green', level=1)
+            self.info('effective hardware', self.hardware.to_spec(), color='green', level=2)
 
             for line in self.hardware.format_variants():
                 self._logger.debug('effective hardware', line, level=3)
@@ -1267,11 +1267,13 @@ class GuestTestcloud(tmt.GuestSsh):
             'memory',
             f'{int(tmt.hardware.UNITS(f"{self._domain.memory_size} kB").to("MB").magnitude)} MB',
             color='green',
+            level=2,
         )
         self.info(
             'disk',
             f'{tmt.hardware.UNITS(f"{self._domain.storage_devices[0].size} GB").to("GB")}',
             color='green',
+            level=2,
         )
 
         for i, device in enumerate(self._domain.storage_devices):
@@ -1316,7 +1318,7 @@ class GuestTestcloud(tmt.GuestSsh):
             workarounds=self._workarounds,
         )
 
-        self.info('name', self.instance_name, color='green', level=1)
+        self.info('name', self.instance_name, color='green', level=2)
 
         # Decide if we want to multiply timeouts when emulating an architecture
         time_coeff = NON_KVM_TIMEOUT_COEF if not self.is_kvm else 1
@@ -1349,9 +1351,9 @@ class GuestTestcloud(tmt.GuestSsh):
             raise ProvisionError("Failed to boot testcloud instance.") from error
         self.primary_address = self.topology_address = self._instance.get_ip()
         self.port = int(self._instance.get_instance_port())
-        self.info('primary address', self.primary_address, color='green', level=1)
-        self.info('topology address', self.topology_address, color='green', level=1)
-        self.info('port', self.port, color='green', level=1)
+        self.info('primary address', self.primary_address, color='green', level=2)
+        self.info('topology address', self.topology_address, color='green', level=2)
+        self.info('port', self.port, color='green', level=2)
         self._instance.create_ip_file(self.primary_address)
 
         # Wait a bit until the box is up
@@ -1375,7 +1377,7 @@ class GuestTestcloud(tmt.GuestSsh):
             except testcloud.exceptions.TestcloudInstanceError as error:
                 raise tmt.utils.ProvisionError("Failed to stop testcloud instance.") from error
 
-            self.info('guest', 'stopped', color='green')
+            self.info('guest', 'stopped', color='green', level=1)
 
     def remove(self) -> None:
         """
@@ -1389,7 +1391,7 @@ class GuestTestcloud(tmt.GuestSsh):
             except FileNotFoundError as error:
                 raise tmt.utils.ProvisionError("Failed to remove testcloud instance.") from error
 
-            self.info('guest', 'removed', color='green')
+            self.info('guest', 'removed', color='green', level=1)
 
     def reboot(
         self,

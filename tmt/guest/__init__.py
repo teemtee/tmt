@@ -1609,6 +1609,11 @@ class GuestData(
             if value == self.default(key):
                 continue
 
+            # Ansible configuration is always normalized into an object,
+            # show it only when there is something configured
+            if isinstance(value, tmt.ansible.GuestAnsible) and not value.to_spec():
+                continue
+
             # TODO: it seems tmt.utils.format() needs a key, and logger.info()
             # does not accept already formatted string.
             if isinstance(value, (list, tuple)):
@@ -1618,7 +1623,7 @@ class GuestData(
                 printable_value = tmt.utils.format_value(value)
 
             elif isinstance(value, (tmt.hardware.Hardware, tmt.ansible.GuestAnsible)):
-                printable_value = tmt.utils.to_yaml(value.to_spec())
+                printable_value = tmt.utils.to_yaml(value.to_spec()).rstrip()
 
             else:
                 printable_value = str(value)
@@ -2350,7 +2355,7 @@ class Guest(
         """
 
         if show_multihost_name:
-            self.info('multihost name', self.multihost_name, color='green')
+            self.info('multihost name', self.multihost_name, color='green', level=2)
 
         # Skip active checks in dry mode
         if self.is_dry_run:
@@ -2361,10 +2366,10 @@ class Guest(
 
         for key, key_formatted, value_formatted in self.facts.format():
             if key in GUEST_FACTS_INFO_FIELDS:
-                self.info(key_formatted, value_formatted, color='green')
+                self.info(key_formatted, value_formatted, color='green', level=1)
 
             elif key in GUEST_FACTS_VERBOSE_FIELDS:
-                self.info(key_formatted, value_formatted, color='green', level=1)
+                self.info(key_formatted, value_formatted, color='green', level=2)
 
     def _ansible_verbosity(self) -> list[str]:
         """
@@ -3085,7 +3090,7 @@ class Guest(
                     )
 
                 else:
-                    logger.info(log.name, str(log.filepath))
+                    logger.info(log.name, str(log.filepath), level=2)
 
     def collect_log(self, log: GuestLog, hint: Optional[str] = None) -> None:
         """

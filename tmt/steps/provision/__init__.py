@@ -696,9 +696,6 @@ class Provision(tmt.steps.Step):
         # https://github.com/teemtee/tmt/issues/4067
         self.plan.push_workdir(self)
 
-        # To separate "provision" from the follow-up logging visually
-        self.info('')
-
         # Give a summary, update status and save
         self.summary()
         self.status('done')

@@ -211,11 +211,11 @@ class Cleanup(tmt.steps.StepWithQueue[CleanupStepData, PluginOutcome]):
         # Prune all irrelevant files and dirs
         assert self.plan.my_run is not None
         if self.is_dry_run:
-            self.debug("Nothing to prune in dry mode.", level=3)
+            self.debug("Nothing to prune in dry mode.", level=3, shift=1)
         elif self.plan.my_run.opt('keep'):
-            self.info("Skipping workdir prune as requested.", level=2)
+            self.info("Skipping workdir prune as requested.", level=2, shift=1)
         else:
-            self.plan.prune()
+            self.plan.prune(logger=self._logger.descend())
 
         self.summary()
 

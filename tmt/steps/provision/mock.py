@@ -174,13 +174,13 @@ class MockShell:
 
     def exit_shell(self) -> None:
         if self.mock_shell is not None:
-            self.parent.info('mock', 'Exiting shell...', color='blue', level=2)
+            self.parent.debug('mock', 'Exiting shell...', color='blue', level=2)
             if self.epoll is not None:
                 self.epoll.close()
                 self.epoll = None
             self.mock_shell.communicate()
             self.mock_shell = None
-            self.parent.info('mock', 'Exited shell.', color='blue', level=2)
+            self.parent.debug('mock', 'Exited shell.', color='blue', level=2)
 
     def _simple_execute(self, *commands: str) -> None:
         """
@@ -240,7 +240,7 @@ class MockShell:
 
         command.append('--shell')
 
-        self.parent.info('mock', 'Entering shell.', color='blue', level=2)
+        self.parent.debug('mock', 'Entering shell.', color='blue', level=2)
         self.parent.debug('mock', f'Command line arguments: {command}.', color='blue')
         self.mock_shell = subprocess.Popen(
             command,
@@ -306,7 +306,7 @@ class MockShell:
             f'chmod -R a+rw {MOCK_PIPE}',
         )
 
-        self.parent.info('mock', 'Shell is ready.', color='blue', level=3)
+        self.parent.debug('mock', 'Shell is ready.', color='blue', level=2)
 
     def _managed_epoll_io(self, path: Path) -> _ManagedEpollIo:
         assert self.epoll is not None

@@ -418,7 +418,7 @@ class BeakerLibFromUrl(BeakerLib):
             'commit-hash',
             tmt.utils.git.git_hash(directory=clone_dir, logger=self._logger),
             color='green',
-            level=1,
+            level=2,
         )
 
         # Copy only the required library
@@ -434,7 +434,7 @@ class BeakerLibFromUrl(BeakerLib):
             'using remote git library',
             cast(dict[str, str], self.identifier.to_minimal_dict()),
             color='green',
-            level=3,
+            level=2,
         )
 
         # Remove metadata file(s) and create one with full data

@@ -782,6 +782,7 @@ def git_clone(
             'cloned-commit-hash',
             git_hash(directory=destination, logger=logger),
             color='green',
+            level=2,
         )
         return output
 

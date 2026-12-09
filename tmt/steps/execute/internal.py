@@ -124,7 +124,9 @@ class UpdatableMessage(tmt.utils.UpdatableMessage):
     def __init__(self, plugin: 'ExecuteInternal') -> None:
         super().__init__(
             key='progress',
-            enabled=not plugin.verbosity_level and not plugin.data.no_progress_bar,
+            enabled=not plugin.verbosity_level
+            and not plugin.quietness
+            and not plugin.data.no_progress_bar,
             indent_level=plugin._level(),
             key_color='cyan',
             clear_on_exit=True,
@@ -409,29 +411,28 @@ class ExecuteInternal(tmt.steps.execute.ExecutePlugin[ExecuteInternalData]):
 
         if self.data.interactive:
             logger.warning('Test duration is not effective due to interactive mode.')
-            logger.info('duration deadline', 'none')
+            logger.info('duration deadline', 'none', level=2)
 
             deadline = None
 
         elif self.data.ignore_duration:
             logger.debug("Test duration is not effective due to ignore-duration option.")
-            logger.info('duration deadline', 'none')
+            logger.info('duration deadline', 'none', level=2)
 
             deadline = None
 
         else:
             deadline = invocation.deadline
 
-            if logger.verbosity_level >= 1:
-                with deadline:
-                    logger.info(
-                        'duration deadline',
-                        f'{deadline.time_left.total_seconds():.0f} seconds,'
-                        f' at {deadline.due_at.strftime("%H:%M:%S %Y-%m-%d %Z")}',
-                        color="yellow",
-                        shift=1 if self.verbosity_level < 2 else 2,
-                        level=1,
-                    )
+            with deadline:
+                logger.info(
+                    'duration deadline',
+                    f'{deadline.time_left.total_seconds():.0f} seconds,'
+                    f' at {deadline.due_at.strftime("%H:%M:%S %Y-%m-%d %Z")}',
+                    color="yellow",
+                    shift=2,
+                    level=2,
+                )
 
         # And invoke the test process.
         output = invocation.invoke_test(

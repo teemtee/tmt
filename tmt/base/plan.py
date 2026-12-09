@@ -1754,14 +1754,17 @@ class Plan(
 
         return derived_plan
 
-    def prune(self) -> None:
+    def prune(self, logger: Optional[tmt.log.Logger] = None) -> None:
         """
         Remove all uninteresting files from the plan workdir
+
+        :param logger: logger to use for logging. If not set, the plan
+            logger is used.
         """
 
-        logger = self._logger.descend(extra_shift=1)
+        logger = logger or self._logger.descend(extra_shift=1)
 
-        logger.info(
+        logger.debug(
             f"Prune '{self.name}' plan workdir '{self.plan_workdir}'.", color="magenta", level=3
         )
 

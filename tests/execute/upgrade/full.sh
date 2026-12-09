@@ -13,7 +13,7 @@ rlJournalStart
         rlRun -s "tmt \
             --context distro=fedora-${PREVIOUS_VERSION} \
             --context upgrade-path="${UPGRADE_PATH}" \
-            run --id $run --scratch --rm -vvv --before cleanup \
+            run --id $run --scratch --rm -vvv -d --before cleanup \
             plan --name /plan/add-phase" 0 "Run the upgrade test"
 
         # 2 test before + 3 upgrade tasks + 2 test after
