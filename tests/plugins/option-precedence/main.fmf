@@ -1,0 +1,4 @@
+summary: Verify plugin option precedence
+description: |
+    Verify that plugin options are correctly processed when provided through
+    fmf, environment variables, and command line options.
