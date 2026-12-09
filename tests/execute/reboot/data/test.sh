@@ -14,8 +14,27 @@ rlJournalStart
         done
     rlPhaseEnd
 
+    if [ "${OUT_OF_BAND_REBOOT:-no}" = "yes" ]; then
+        rlPhaseStartTest "Reboot the guest outside of tmt"
+            rlLog "TMT_TEST_RESTART_COUNT=${TMT_TEST_RESTART_COUNT:-0}"
+
+            if [ "${TMT_TEST_RESTART_COUNT:-0}" == "0" ]; then
+                # Use an external reboot instead of tmt-reboot to exercise
+                # reconnect after the guest disappears unexpectedly (#5164).
+                # Stop sshd to make the SSH connection fail immediately. This
+                # lets tmt exercise reconnect while the guest is rebooting.
+                rlRun "systemctl stop sshd"
+                rlRun "systemctl reboot"
+                sleep 120
+                rlFail "The guest did not reboot"
+                exit 1
+            fi
+
+            rlLog "The guest rebooted externally and the test was restarted."
+        rlPhaseEnd
+
     # Before
-    if [ "$TMT_REBOOT_COUNT" == "0" ]; then
+    elif [ "$TMT_REBOOT_COUNT" == "0" ]; then
         rlPhaseStartTest "Before reboot"
             rlRun "tmt-reboot" 0 "Reboot using 'tmt-reboot'."
             # Add sleep to check that the test is killed by tmt-reboot
