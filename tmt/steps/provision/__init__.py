@@ -292,6 +292,9 @@ class ProvisionQueue(tmt.queue.Queue[ProvisionTask]):
     Queue class for running provisioning tasks
     """
 
+    # Task headers help to visually separate individual phases
+    show_task_headers = True
+
     def enqueue(self, *, phases: list[ProvisionPlugin[ProvisionStepData]], logger: Logger) -> None:
         self.enqueue_task(ProvisionTask(phases, logger))
 

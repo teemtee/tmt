@@ -4,7 +4,16 @@ import functools
 import threading
 from collections.abc import Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
-from typing import TYPE_CHECKING, Any, Callable, Generic, Optional, ParamSpec, TypeVar
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    ClassVar,
+    Generic,
+    Optional,
+    ParamSpec,
+    TypeVar,
+)
 
 from tmt.log import Logger
 from tmt.utils import GeneralError
@@ -417,6 +426,10 @@ class Queue(list[TaskT]):
     #: tasks.
     _queue_lock: threading.Lock
 
+    #: If set, the header of each invoked task is shown to the user by
+    #: default, otherwise it is a debug message (debug level 1).
+    show_task_headers: ClassVar[bool] = False
+
     def __init__(self, name: str, logger: Logger) -> None:
         super().__init__()
 
@@ -557,12 +570,12 @@ class Queue(list[TaskT]):
 
                 self._invoked_tasks += 1
 
-            self._logger.debug(
-                f'{self.name} task #{task_number}',
-                task.name,
-                color='cyan',
-                level=1,
-            )
+            if self.show_task_headers:
+                self._logger.info(f'{self.name} task #{task_number}', task.name, color='cyan')
+            else:
+                self._logger.debug(
+                    f'{self.name} task #{task_number}', task.name, color='cyan', level=1
+                )
 
             failed_tasks: list[TaskT] = []
 

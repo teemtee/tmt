@@ -3635,6 +3635,9 @@ class PhaseQueue(tmt.queue.Queue[Union[ActionTask, PluginTask[StepDataT, PluginR
     Queue class for running phases on guests
     """
 
+    # Task headers help to visually separate individual phases
+    show_task_headers = True
+
     def enqueue_action(self, *, phase: Action) -> bool:
         return self.enqueue_task(ActionTask(phase, phase._logger))
 
