@@ -8,7 +8,7 @@
       - how: container
         name: provision-fedora
         summary: Provision a Fedora container
-        image: fedora
+        image: localhost/tmt/container/test/fedora/latest:latest
     prepare:
       - how: shell
         name: prepare-folder
