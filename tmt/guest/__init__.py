@@ -674,7 +674,7 @@ class BootMark(abc.ABC):
             raise tmt.utils.wait.WaitingIncompleteError
 
         except (tmt.utils.RunError, SSHMasterProcessFailedToStartError) as error:
-            guest.debug('Failed to fetch boot mark.')
+            guest.debug('Failed to fetch boot mark.', level=2)
 
             raise tmt.utils.wait.WaitingIncompleteError from error
 
@@ -901,13 +901,13 @@ class GuestFacts(SerializableContainer):
             output = self._execute(guest, command)
 
             if not output or not output.stdout:
-                guest.debug('query', f"Command '{command!s}' produced no usable output.")
+                guest.debug('query', f"Command '{command!s}' produced no usable output.", level=3)
                 continue
 
             match = re.search(pattern, output.stdout)
 
             if not match:
-                guest.debug('query', f"Command '{command!s}' produced no usable output.")
+                guest.debug('query', f"Command '{command!s}' produced no usable output.", level=3)
                 continue
 
             return match.group(1)
@@ -2083,7 +2083,7 @@ class Guest(
         """
         directory = self.plan_workdir / "guest-data" / self.pathless_safe_name
 
-        self.debug(f"Create the guest data directory '{directory}'.", level=2)
+        self.debug(f"Create the guest data directory '{directory}'.", level=3)
         directory.mkdir(exist_ok=True, parents=True)
 
         return directory
@@ -2100,7 +2100,7 @@ class Guest(
         path = self.guest_data_directory / PLAN_ENVIRONMENT_FILENAME
         path.touch(exist_ok=True)
 
-        self.debug(f"Create the environment file '{path}'.", level=2)
+        self.debug(f"Create the environment file '{path}'.", level=3)
 
         return path
 
@@ -2116,7 +2116,7 @@ class Guest(
         path = self.guest_data_directory / PLAN_SOURCE_SCRIPT_FILENAME
         path.touch(exist_ok=True)
 
-        self.debug(f"Create the plan source script  '{path}'.", level=2)
+        self.debug(f"Create the plan source script  '{path}'.", level=3)
 
         return path
 
@@ -2200,7 +2200,7 @@ class Guest(
         after load() is completed so all guest data should be prepared.
         """
 
-        self.debug(f"Doing nothing to wake up guest '{self.primary_address}'.")
+        self.debug(f"Doing nothing to wake up guest '{self.primary_address}'.", level=2)
 
     def suspend(self) -> None:
         """
@@ -2210,7 +2210,7 @@ class Guest(
         guest may be reused by future tmt invocations.
         """
 
-        self.debug(f"Suspending guest '{self.name}'.")
+        self.debug(f"Suspending guest '{self.name}'.", level=2)
 
     def start(self) -> None:
         """
@@ -2221,7 +2221,7 @@ class Guest(
         load() is completed so all guest data should be available.
         """
 
-        self.debug(f"Doing nothing to start guest '{self.primary_address}'.")
+        self.debug(f"Doing nothing to start guest '{self.primary_address}'.", level=2)
 
     def install_scripts(self, scripts: Sequence[tmt.steps.scripts.Script]) -> None:
         """
@@ -2976,7 +2976,7 @@ class Guest(
 
         wait = wait or default_reconnect_waiting()
 
-        self.debug("Wait for a connection to the guest.")
+        self.debug("Wait for a connection to the guest.", level=2)
 
         def try_whoami() -> None:
             try:
@@ -3009,7 +3009,7 @@ class Guest(
             wait.wait(try_whoami, self._logger)
 
         except tmt.utils.wait.WaitingTimedOutError:
-            self.debug("Connection to guest failed.")
+            self.debug("Connection to guest failed.", level=2)
             return False
 
         return True
@@ -3022,7 +3022,7 @@ class Guest(
         consume any disk resources.
         """
 
-        self.debug(f"Doing nothing to remove guest '{self.primary_address}'.")
+        self.debug(f"Doing nothing to remove guest '{self.primary_address}'.", level=2)
 
     def assert_reachable(self, wait: Optional[Waiting] = None) -> None:
         """
@@ -3146,7 +3146,7 @@ class Guest(
         Kick of guest log collection process.
         """
 
-        logger.debug("Kicking off guest logs.")
+        logger.debug("Kicking off guest logs.", level=2)
 
         # Set up the logs. After this point, tmt can being their updating
         # process.
@@ -3160,7 +3160,7 @@ class Guest(
         The last attempt to update logs, just before the guest is terminated.
         """
 
-        logger.debug("Finalizing guest logs.")
+        logger.debug("Finalizing guest logs.", level=2)
 
         # Stop the update log worker. Plugins are responsible for both
         # starting and stopping it.
@@ -3431,7 +3431,7 @@ class GuestSsh(Guest, CommandCollector):
         # Add to the package manager's engine
         self.package_manager.engine.open_containerfile_directives()
         self.package_manager.engine.containerfile_directives.append(f"RUN {collected_command}")
-        self.debug(f"Collected command for Containerfile: {collected_command}")
+        self.debug(f"Collected command for Containerfile: {collected_command}", level=2)
 
     @property
     def has_collected_commands(self) -> bool:
@@ -3518,11 +3518,11 @@ class GuestSsh(Guest, CommandCollector):
 
         original, self._ssh_multiplexing_disabled = self._ssh_multiplexing_disabled, True
 
-        self.debug('SSH multiplexing has been disabled.')
+        self.debug('SSH multiplexing has been disabled.', level=3)
 
         yield
 
-        self.debug('SSH multiplexing has been restored.')
+        self.debug('SSH multiplexing has been restored.', level=3)
 
         self._ssh_multiplexing_disabled = original
 
@@ -3734,7 +3734,7 @@ class GuestSsh(Guest, CommandCollector):
             self._base_ssh_command + self._ssh_options + Command("-MNnT", self._ssh_guest)
         )
 
-        logger.debug(f"Spawning the SSH master process: {ssh_master_command}")
+        logger.debug(f"Spawning the SSH master process: {ssh_master_command}", level=3)
 
         self._ssh_master_process = subprocess.Popen(
             ssh_master_command.to_popen(),
@@ -3919,7 +3919,7 @@ class GuestSsh(Guest, CommandCollector):
 
         inventory_path = parent.plan.provision.ansible_inventory_path
 
-        self.debug(f"Using Ansible inventory file '{inventory_path}'", level=3)
+        self.debug(f"Using Ansible inventory file '{inventory_path}'", level=2)
 
         # Build command arguments
         with self.ssh_multiplexing_disabled():
@@ -4143,7 +4143,9 @@ class GuestSsh(Guest, CommandCollector):
 
         ssh_command += [self._ssh_guest, remote_command]
 
-        self.debug(f"Execute command '{remote_command}' on guest '{self.primary_address}'.")
+        self.debug(
+            f"Execute command '{remote_command}' on guest '{self.primary_address}'.", level=2
+        )
 
         output = self._run_guest_command(
             ssh_command,
@@ -4186,7 +4188,7 @@ class GuestSsh(Guest, CommandCollector):
         if self.facts.has_rsync:
             return
 
-        self.debug('rsync has not been confirmed on the guest, try installing it')
+        self.debug('rsync has not been confirmed on the guest, try installing it', level=2)
 
         try:
             # Refresh package metadata to ensure packages are locatable,
@@ -4247,9 +4249,9 @@ class GuestSsh(Guest, CommandCollector):
             destination = Path("/")
         if source is None:
             source = self.plan_workdir
-            self.debug(f"Push workdir to guest '{self.primary_address}'.")
+            self.debug(f"Push workdir to guest '{self.primary_address}'.", level=2)
         else:
-            self.debug(f"Copy '{source}' to '{destination}' on the guest.")
+            self.debug(f"Copy '{source}' to '{destination}' on the guest.", level=2)
 
         cmd = Command('rsync')
 
@@ -4317,9 +4319,9 @@ class GuestSsh(Guest, CommandCollector):
             destination = Path("/")
         if source is None:
             source = self.plan_workdir
-            self.debug(f"Pull workdir from guest '{self.primary_address}'.")
+            self.debug(f"Pull workdir from guest '{self.primary_address}'.", level=2)
         else:
-            self.debug(f"Copy '{source}' from the guest to '{destination}'.")
+            self.debug(f"Copy '{source}' from the guest to '{destination}'.", level=2)
 
         try:
             with self.tmpdir(prefix='rsync-') as rsync_tempdir:
@@ -4465,4 +4467,4 @@ class GuestSsh(Guest, CommandCollector):
         consume any disk resources.
         """
 
-        self.debug(f"Doing nothing to remove guest '{self.primary_address}'.")
+        self.debug(f"Doing nothing to remove guest '{self.primary_address}'.", level=2)

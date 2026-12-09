@@ -1071,11 +1071,11 @@ class ExecutePlugin(tmt.steps.Plugin[ExecuteStepDataT, None]):
         results_path = collection.filepaths[0]
 
         if not collection.file_exists:
-            self.debug(f"tmt-report-results file '{results_path}' does not exist.")
+            self.debug(f"tmt-report-results file '{results_path}' does not exist.", level=2)
 
             return []
 
-        self.debug(f"tmt-report-results file '{results_path}' detected.")
+        self.debug(f"tmt-report-results file '{results_path}' detected.", level=2)
 
         if not collection.results:
             raise tmt.utils.ExecuteError(
@@ -1108,11 +1108,11 @@ class ExecutePlugin(tmt.steps.Plugin[ExecuteStepDataT, None]):
         results_path = collection.filepaths[0]
 
         if not collection.file_exists:
-            self.debug(f"tmt-report-results file '{results_path}' does not exist.")
+            self.debug(f"tmt-report-results file '{results_path}' does not exist.", level=2)
 
             return []
 
-        self.debug(f"tmt-report-results file '{results_path}' detected.")
+        self.debug(f"tmt-report-results file '{results_path}' detected.", level=2)
 
         if not collection.results:
             raise tmt.utils.ExecuteError(
@@ -1130,7 +1130,7 @@ class ExecutePlugin(tmt.steps.Plugin[ExecuteStepDataT, None]):
         Check the test result
         """
 
-        self.debug(f"Extract results of '{invocation.test.name}'.")
+        self.debug(f"Extract results of '{invocation.test.name}'.", level=2)
 
         if invocation.test.result == ResultInterpret.CUSTOM:
             return self.extract_custom_results(invocation)

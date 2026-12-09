@@ -270,7 +270,7 @@ class Try(tmt.utils.Common):
         # Default to tests under the current working directory
         else:
             if not self.tree.root:
-                self.debug("No fmf tree root, no tests.")
+                self.debug("No fmf tree root, no tests.", level=2)
                 return
             relative_path = directory.relative_to(self.tree.root)
             test_names = [f"^/{relative_path}"]
@@ -279,8 +279,8 @@ class Try(tmt.utils.Common):
                 self.warn(f"No tests found under the '{relative_path}' directory.")
 
         # Short debug info about what was found
-        self.debug("Test name filter", fmf.utils.listed(test_names, quote="'"))
-        self.debug("Matching tests found\n" + tmt.utils.format_value(self.tests))
+        self.debug("Test name filter", fmf.utils.listed(test_names, quote="'"), level=2)
+        self.debug("Matching tests found\n" + tmt.utils.format_value(self.tests), level=2)
 
         # Inject the test filtering options into the Test class
         options = {"names": [f"^{re.escape(test.name)}$" for test in self.tests]}
@@ -312,14 +312,14 @@ class Try(tmt.utils.Common):
                     )
                     plan_dict: dict[str, Any] = {user_plan.name: user_plan.data}
                     self.tree.tree.update(plan_dict)
-                self.debug("Use the default user plan config.")
+                self.debug("Use the default user plan config.", level=2)
                 return self.tree.plans(names=[f"^{plan_name}"], run=run)
 
         # Use the default plan template otherwise
         plan_name = re.escape(tmt.templates.DEFAULT_PLAN_NAME)
         plan_dict = tmt.utils.yaml_to_dict(tmt.templates.MANAGER.render_default_plan())
         self.tree.tree.update(plan_dict)
-        self.debug("Use the default plan template.")
+        self.debug("Use the default plan template.", level=2)
         return self.tree.plans(names=[f"^{plan_name}"], run=run)
 
     def check_plans(self, run: tmt.base.run.Run) -> None:
@@ -330,7 +330,7 @@ class Try(tmt.utils.Common):
         # Search for matching plans if plan names provided
         plan_names = list(self.opt("plan"))
         if plan_names:
-            self.debug("Plan names filter", fmf.utils.listed(plan_names, quote="'"))
+            self.debug("Plan names filter", fmf.utils.listed(plan_names, quote="'"), level=2)
             self.plans = self.tree.plans(names=plan_names, run=run)
             if not self.plans:
                 raise tmt.utils.GeneralError(
@@ -341,7 +341,7 @@ class Try(tmt.utils.Common):
         else:
             self.plans = self.get_default_plans(run)
 
-        self.debug("Matching plans found\n" + tmt.utils.format_value(self.plans))
+        self.debug("Matching plans found\n" + tmt.utils.format_value(self.plans), level=2)
 
         # Attach a login instance to each plan
         for plan in self.plans:

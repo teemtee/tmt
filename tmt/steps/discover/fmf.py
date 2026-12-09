@@ -631,7 +631,7 @@ class DiscoverFmf(tmt.steps.discover.DiscoverPlugin[DiscoverFmfStepData]):
         # Check git repository root (use fmf root if not found)
         git_root = tmt.utils.git.git_root(fmf_root=fmf_root, logger=self._logger)
         if not git_root:
-            self.debug(f"Git root not found, using '{fmf_root}.'")
+            self.debug(f"Git root not found, using '{fmf_root}.'", level=2)
             git_root = fmf_root
         # Set path to relative path from the git root to fmf root
         path = fmf_root.resolve().relative_to(
@@ -645,7 +645,7 @@ class DiscoverFmf(tmt.steps.discover.DiscoverPlugin[DiscoverFmfStepData]):
             assert fmf_root is not None  # narrow type
             directory = fmf_root
         self.info('directory', directory, color='green', level=2)
-        self.debug(f"Copy '{directory}' to '{self.test_dir}'.")
+        self.debug(f"Copy '{directory}' to '{self.test_dir}'.", level=2)
         tmt.utils.filesystem.copy_tree(directory, self.test_dir, self._logger)
         return path
 
@@ -714,8 +714,8 @@ class DiscoverFmf(tmt.steps.discover.DiscoverPlugin[DiscoverFmfStepData]):
             modified_url = tmt.utils.git.clonable_git_url(modified_url)
             self.info('modified-url', modified_url, color='green')
             if previous != modified_url:
-                self.debug(f"Original url was '{previous}'.")
-            self.debug(f"Fetch also '{modified_url}' as 'reference'.")
+                self.debug(f"Original url was '{previous}'.", level=2)
+            self.debug(f"Fetch also '{modified_url}' as 'reference'.", level=2)
             self.run(
                 Command('git', 'remote', 'add', 'reference', modified_url),
                 cwd=self.test_dir,
@@ -754,15 +754,17 @@ class DiscoverFmf(tmt.steps.discover.DiscoverPlugin[DiscoverFmfStepData]):
                 if not modified:
                     # Nothing was modified, do not select anything
                     return []
-                self.debug(f"Limit to modified test dirs: {modified}", level=3)
+                self.debug(f"Limit to modified test dirs: {modified}", level=2)
                 self.data.test.extend(TestsWithAdjusts(name=name) for name in modified)
             else:
-                self.debug(f"No modified directories between '{modified_ref}..HEAD' found.")
+                self.debug(
+                    f"No modified directories between '{modified_ref}..HEAD' found.", level=2
+                )
                 # Nothing was modified, do not select anything
                 return []
 
         # Initialize the metadata tree, search for available tests
-        self.debug(f"Check metadata tree in '{tree_path}'.")
+        self.debug(f"Check metadata tree in '{tree_path}'.", level=2)
         tests = []
         tree = tmt.Tree(
             logger=self._logger,
@@ -880,7 +882,7 @@ class DiscoverFmf(tmt.steps.discover.DiscoverPlugin[DiscoverFmfStepData]):
                         raise tmt.utils.DiscoverError(
                             f"Directory '{self.step.plan.node.root}' is not in a git repository."
                         ) from error
-                    self.debug(f"Copy '{git_root}' to '{self.test_dir}'.")
+                    self.debug(f"Copy '{git_root}' to '{self.test_dir}'.", level=2)
                     tmt.utils.filesystem.copy_tree(git_root, self.test_dir, self._logger)
             else:
                 if not dist_git_merge:

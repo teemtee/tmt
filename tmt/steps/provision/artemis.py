@@ -576,7 +576,7 @@ class GuestArtemis(tmt.GuestSsh):
 
                 post_install_script = response.text
             else:
-                self.debug('post-install-script argument is treated as a raw script')
+                self.debug('post-install-script argument is treated as a raw script', level=2)
 
                 post_install_script = self.post_install_script.replace('\\n', '\n')
 

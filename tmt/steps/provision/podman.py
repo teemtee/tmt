@@ -281,7 +281,7 @@ class GuestContainer(tmt.Guest):
         env_file = self.guest_workdir / 'podman-run-environment'
         env_file.write_text('\n'.join(f'{k}={v}' for k, v in filtered_environment.items()))
 
-        self.debug(f"Podman run environment file written to '{env_file}'.")
+        self.debug(f"Podman run environment file written to '{env_file}'.", level=3)
 
         return ['--env-file', str(env_file)]
 
@@ -339,7 +339,7 @@ class GuestContainer(tmt.Guest):
             additional_args.extend(['--device', device])
 
         # Run the container
-        self.debug(f"Start container '{self.image}'.")
+        self.debug(f"Start container '{self.image}'.", level=2)
         assert self.container is not None
         self.podman(
             Command(
@@ -453,7 +453,7 @@ class GuestContainer(tmt.Guest):
             podman_command += ['podman', 'unshare']
 
         inventory_path = cast('Provision', self.parent).plan.provision.ansible_inventory_path
-        self.debug(f"Using Ansible inventory file '{inventory_path}'", level=3)
+        self.debug(f"Using Ansible inventory file '{inventory_path}'", level=2)
 
         # TODO: add ansible inventory support
         podman_command += cast(
@@ -666,7 +666,7 @@ class GuestContainer(tmt.Guest):
             except tmt.utils.RunError as exc:
                 # this is expected when there are no leftover processes to kill
                 # TODO: needs a helper similar to show_exception_as_warning()
-                self._logger.debug(f"Failed sending SIGHUP on container .stop(): {exc}")
+                self._logger.debug(f"Failed sending SIGHUP on container .stop(): {exc}", level=3)
 
             self.podman(
                 Command('container', 'stop', '--time', str(self.stop_time), self.container)

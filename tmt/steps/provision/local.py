@@ -126,7 +126,7 @@ class GuestLocal(tmt.Guest):
         playbook = self._sanitize_ansible_playbook_path(playbook, playbook_root)
 
         inventory_path = cast('Provision', self.parent).plan.provision.ansible_inventory_path
-        self.debug(f"Using Ansible inventory file '{inventory_path}'", level=3)
+        self.debug(f"Using Ansible inventory file '{inventory_path}'", level=2)
 
         try:
             return self._run_guest_command(
@@ -213,14 +213,14 @@ class GuestLocal(tmt.Guest):
         )
 
     def install_scripts(self, scripts: Sequence[tmt.steps.scripts.Script]) -> None:
-        self.debug("No installation of tmt scripts is needed on localhost.")
+        self.debug("No installation of tmt scripts is needed on localhost.", level=2)
 
     def start(self) -> None:
         """
         Start the guest
         """
 
-        self.debug(f"Doing nothing to start guest '{self.primary_address}'.")
+        self.debug(f"Doing nothing to start guest '{self.primary_address}'.", level=2)
 
         self.info('primary address', self.primary_address, color='green', level=2)
         self.info('topology address', self.topology_address, color='green', level=2)
@@ -232,7 +232,7 @@ class GuestLocal(tmt.Guest):
         Stop the guest
         """
 
-        logger.debug(f"Doing nothing to stop guest '{self.primary_address}'.")
+        logger.debug(f"Doing nothing to stop guest '{self.primary_address}'.", level=2)
 
     def reboot(
         self,
@@ -241,7 +241,7 @@ class GuestLocal(tmt.Guest):
         waiting: Optional[Waiting] = None,
     ) -> bool:
         # No localhost reboot allowed!
-        self.debug(f"Doing nothing to reboot guest '{self.primary_address}'.")
+        self.debug(f"Doing nothing to reboot guest '{self.primary_address}'.", level=2)
 
         return False
 

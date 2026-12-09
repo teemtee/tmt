@@ -105,7 +105,7 @@ def _explore_package(package: str, path: Path, logger: Logger) -> None:
     Import plugins from a given Python package
     """
 
-    logger.debug(f"Import plugins from the '{package}' package.")
+    logger.debug(f"Import plugins from the '{package}' package.", level=3)
     logger = logger.descend()
 
     for module in discover(path):
@@ -117,7 +117,7 @@ def _explore_directory(path: Path, logger: Logger) -> None:
     Import plugins dropped into a directory
     """
 
-    logger.debug(f"Import plugins from the '{path}' directory.")
+    logger.debug(f"Import plugins from the '{path}' directory.", level=3)
     logger = logger.descend()
 
     _path = str(path)
@@ -134,14 +134,15 @@ def _explore_custom_directories(logger: Logger) -> None:
     Import plugins from directories listed in ``TMT_PLUGINS`` envvar
     """
 
-    logger.debug('Import plugins from custom directories.')
+    logger.debug('Import plugins from custom directories.', level=3)
     logger = logger.descend()
 
     environment = tmt.utils.Environment.from_environ()
 
     if not environment.get(ENVIRONMENT_NAME):
         logger.debug(
-            f"No custom directories found in the '{ENVIRONMENT_NAME}' environment variable."
+            f"No custom directories found in the '{ENVIRONMENT_NAME}' environment variable.",
+            level=3,
         )
         return
 
@@ -160,18 +161,18 @@ def _explore_entry_point(entry_point: str, logger: Logger) -> None:
     Import all plugins hooked to an entry points
     """
 
-    logger.debug(f"Import plugins from the '{entry_point}' entry point.")
+    logger.debug(f"Import plugins from the '{entry_point}' entry point.", level=3)
     logger = logger.descend()
 
     try:
         entry_point_group = entry_points(group=entry_point)
 
         for found in entry_point_group:
-            logger.debug(f"Loading plugin '{found.name}' ({found.value}).")
+            logger.debug(f"Loading plugin '{found.name}' ({found.value}).", level=3)
             found.load()
 
     except KeyError:
-        logger.debug(f"No plugins detected for the '{entry_point}' entry point.")
+        logger.debug(f"No plugins detected for the '{entry_point}' entry point.", level=3)
 
 
 def _explore_packages(logger: Logger) -> None:
@@ -179,7 +180,7 @@ def _explore_packages(logger: Logger) -> None:
     Import all plugins bundled into tmt package
     """
 
-    logger.debug('Import plugins from tmt packages.')
+    logger.debug('Import plugins from tmt packages.', level=3)
 
     for name, path in _discover_packages():
         _explore_package(name, _TMT_ROOT / path, logger.descend())
@@ -190,7 +191,7 @@ def _explore_directories(logger: Logger) -> None:
     Import all plugins from various directories
     """
 
-    logger.debug('Import plugins from custom directories.')
+    logger.debug('Import plugins from custom directories.', level=3)
 
     _explore_custom_directories(logger.descend())
 
@@ -200,7 +201,7 @@ def _explore_entry_points(logger: Logger) -> None:
     Import all plugins hooked to entry points
     """
 
-    logger.debug('Import plugins from entry points.')
+    logger.debug('Import plugins from entry points.', level=3)
 
     _explore_entry_point(ENTRY_POINT_NAME, logger.descend())
 
@@ -244,7 +245,7 @@ def _import(
     """
 
     if module in sys.modules:
-        logger.debug(f"Module '{module}' already imported.")
+        logger.debug(f"Module '{module}' already imported.", level=3)
 
         return cast(ModuleT, sys.modules[module])
 
@@ -257,7 +258,7 @@ def _import(
     if module not in sys.modules:
         raise tmt.utils.GeneralError(f"Module '{module}' imported but not accessible.")
 
-    logger.debug(f"Successfully imported the '{module}' module.")
+    logger.debug(f"Successfully imported the '{module}' module.", level=3)
 
     return imported
 
@@ -443,7 +444,7 @@ class PluginRegistry(Generic[RegisterableT]):
 
         self._plugins[plugin_id] = plugin
 
-        logger.debug(f"Registered plugin '{plugin}' with id '{plugin_id}'.")
+        logger.debug(f"Registered plugin '{plugin}' with id '{plugin_id}'.", level=3)
 
     def get_plugin(self, plugin_id: str) -> Optional[RegisterableT]:
         """

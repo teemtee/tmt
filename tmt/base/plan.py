@@ -640,7 +640,7 @@ class Plan(
 
         # Create an empty directory if there's no metadata tree
         if not tree_root:
-            self.debug('Create an empty worktree (no metadata tree).', level=2)
+            self.debug('Create an empty worktree (no metadata tree).', level=3)
             self.worktree.mkdir(exist_ok=True)
             return
 
@@ -698,7 +698,7 @@ class Plan(
 
         data_directory = self.plan_workdir / "data"
 
-        self.debug(f"Create the data directory '{data_directory}'.", level=2)
+        self.debug(f"Create the data directory '{data_directory}'.", level=3)
         data_directory.mkdir(exist_ok=True, parents=True)
 
         return data_directory
@@ -1512,7 +1512,8 @@ class Plan(
         if str(reference.ref).startswith('@'):
             self.debug(
                 f"Not enough data to evaluate dynamic ref '{reference.ref}', "
-                "going to clone the repository to read dynamic ref definition."
+                "going to clone the repository to read dynamic ref definition.",
+                level=2,
             )
 
             with tempfile.TemporaryDirectory() as _tmpdirname:
@@ -1795,7 +1796,7 @@ class Plan(
             assert shaper is not None  # narrow type
 
             if not shaper.check(self, tests):
-                self.debug(f"Plan shaper '{shaper_id}' not applicable.")
+                self.debug(f"Plan shaper '{shaper_id}' not applicable.", level=2)
                 continue
 
             if self.my_run:

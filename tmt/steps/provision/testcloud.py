@@ -947,13 +947,13 @@ class GuestTestcloud(tmt.GuestSsh):
 
         # Use existing key
         if self.key:
-            self.debug("Extract public key from the provided private one.")
+            self.debug("Extract public key from the provided private one.", level=2)
             command = Command("ssh-keygen", "-f", self.key[0], "-y")
             public_key = self._run_guest_command(command, silent=True).stdout
             assert public_key is not None
         # Generate new ssh key pair
         else:
-            self.debug('Generating an ssh key.')
+            self.debug('Generating an ssh key.', level=2)
             key_name = f"id_{key_type if key_type is not None else 'rsa'}"
             self.key = [self.guest_workdir / key_name]
             command = Command("ssh-keygen", "-f", self.key[0], "-N", "")
@@ -979,7 +979,7 @@ class GuestTestcloud(tmt.GuestSsh):
         self.config.CACHE_IMAGES = self.use_image_cache
         self.config.TRUST_DEADLINE = int(self.image_cache_age.to('day').magnitude)
 
-        self.debug(f"testcloud version: {testcloud.__version__}")
+        self.debug(f"testcloud version: {testcloud.__version__}", level=2)
 
         # Make sure download progress is disabled unless in debug mode,
         # so it does not spoil our logging
@@ -1164,7 +1164,7 @@ class GuestTestcloud(tmt.GuestSsh):
         # mapping value and try to guess the URL
         if not re.match(r'^(?:https?|file)://.*', self.image_url):
             self.image_url = self._guess_image_url(self.image_url)
-            self.debug(f"Guessed image url: '{self.image_url}'", level=3)
+            self.debug(f"Guessed image url: '{self.image_url}'", level=2)
 
         assert testcloud is not None  # Narrow type
 
@@ -1212,7 +1212,7 @@ class GuestTestcloud(tmt.GuestSsh):
                 )
             except tmt.utils.RunError as error:
                 if image_path.exists():
-                    self.debug(f"Removing corrupt image '{image_path}'.")
+                    self.debug(f"Removing corrupt image '{image_path}'.", level=2)
                     image_path.unlink()
                 raise ProvisionError(
                     f"Image '{image_path}' is not a valid qcow2 image."
@@ -1278,7 +1278,9 @@ class GuestTestcloud(tmt.GuestSsh):
 
         for i, device in enumerate(self._domain.storage_devices):
             self.debug(
-                f'domain disk #{i} size', f'{tmt.hardware.UNITS(f"{device.size} GB").to("GB")}'
+                f'domain disk #{i} size',
+                f'{tmt.hardware.UNITS(f"{device.size} GB").to("GB")}',
+                level=3,
             )
 
         # Is this a CoreOS?
@@ -1370,7 +1372,7 @@ class GuestTestcloud(tmt.GuestSsh):
 
         # Stop only if the instance successfully booted
         if self._instance and self.primary_address:
-            self.debug(f"Stopping testcloud instance '{self.instance_name}'.")
+            self.debug(f"Stopping testcloud instance '{self.instance_name}'.", level=2)
             assert testcloud is not None
             try:
                 self._instance.stop()
@@ -1385,7 +1387,7 @@ class GuestTestcloud(tmt.GuestSsh):
         """
 
         if self._instance:
-            self.debug(f"Removing testcloud instance '{self.instance_name}'.")
+            self.debug(f"Removing testcloud instance '{self.instance_name}'.", level=2)
             try:
                 self._instance.remove(autostop=True)
             except FileNotFoundError as error:

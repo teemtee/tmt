@@ -610,13 +610,16 @@ class PackageManager(tmt.utils.Common, Generic[PackageManagerEngineT]):
             if options.check_first:
                 self.debug(
                     'packages already installed, skipping '
-                    + fmf.utils.listed(sorted(str(i) for i in installables))
+                    + fmf.utils.listed(sorted(str(i) for i in installables)),
+                    level=2,
                 )
             return CommandOutput(stdout=None, stderr=None)
 
         if options.check_first and len(to_install) < len(installables):
             skipped = sorted(str(i) for i in installables if i not in to_install)
-            self.debug('packages already installed, skipping ' + fmf.utils.listed(skipped))
+            self.debug(
+                'packages already installed, skipping ' + fmf.utils.listed(skipped), level=2
+            )
 
         no_check_options = dataclasses.replace(options, check_first=False)
         return self.guest.execute(self.engine.install(*to_install, options=no_check_options))
@@ -686,7 +689,7 @@ class PackageManager(tmt.utils.Common, Generic[PackageManagerEngineT]):
             if not query_result:
                 continue
             if len(query_result) > 1:
-                self._logger.debug(f"More than 1 repo provides: {package}", level=1)
+                self._logger.debug(f"More than 1 repo provides: {package}", level=2)
             # TODO: Both from_repo and repoid could be useful to forward
             origin = query_result[0]["from_repo"]
             result[package] = origin

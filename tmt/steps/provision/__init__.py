@@ -456,7 +456,7 @@ class Provision(tmt.steps.Step):
 
             self.plan.my_run.write_state(self.step_workdir / 'guests', raw_guest_data)
         except tmt.utils.FileError:
-            self.debug('Failed to save provisioned guests.')
+            self.warn('Failed to save provisioned guests.')
 
     def wake(self) -> None:
         """

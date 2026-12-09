@@ -416,7 +416,7 @@ class ExecuteInternal(tmt.steps.execute.ExecutePlugin[ExecuteInternalData]):
             deadline = None
 
         elif self.data.ignore_duration:
-            logger.debug("Test duration is not effective due to ignore-duration option.")
+            logger.debug("Test duration is not effective due to ignore-duration option.", level=2)
             logger.info('duration deadline', 'none', level=2)
 
             deadline = None

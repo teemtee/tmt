@@ -259,7 +259,7 @@ rlJournalStart
         rlPhaseEnd
 
         rlPhaseStartTest "$phase_prefix Check-first skips already-installed packages (plan)"
-            rlRun -s "$tmt -d plan --name /check-first$"
+            rlRun -s "$tmt -dd plan --name /check-first$"
 
             rlAssertGrep "package manager: $package_manager$" $rlRun_LOG
             # Second install step (check-first: true) must log that packages were skipped
@@ -278,7 +278,7 @@ rlJournalStart
         rlPhaseEnd
 
         rlPhaseStartTest "$phase_prefix Check-first skips only already-installed packages (partial, plan)"
-            rlRun -s "$tmt -d plan --name /check-first-partial"
+            rlRun -s "$tmt -dd plan --name /check-first-partial"
 
             rlAssertGrep "package manager: $package_manager$" $rlRun_LOG
             # The second install step must skip the pre-installed package and install only the missing one
@@ -301,10 +301,10 @@ rlJournalStart
             # Insert a second install step on top of the /existing plan; the plan installs the
             # packages first, so the CLI-inserted step (check-first: true by default) must skip them.
             if is_ubi "$image"; then
-                rlRun -s "$tmt -d --insert --how install --check-first --package dconf --package libpng plan --name /existing"
+                rlRun -s "$tmt -dd --insert --how install --check-first --package dconf --package libpng plan --name /existing"
                 rlAssertGrep "packages already installed, skipping dconf and libpng" $rlRun_LOG
             else
-                rlRun -s "$tmt -d --insert --how install --check-first --package tree --package diffutils plan --name /existing"
+                rlRun -s "$tmt -dd --insert --how install --check-first --package tree --package diffutils plan --name /existing"
                 rlAssertGrep "packages already installed, skipping diffutils and tree" $rlRun_LOG
             fi
 
@@ -321,10 +321,10 @@ rlJournalStart
             # Insert a second install step on top of the /existing plan; the plan installs the
             # packages first, so the CLI-inserted step (check-first: true by default) must skip them.
             if is_ubi "$image"; then
-                rlRun -s "$tmt -d --insert --how install --package dconf --package libpng plan --name /existing"
+                rlRun -s "$tmt -dd --insert --how install --package dconf --package libpng plan --name /existing"
                 rlAssertGrep "packages already installed, skipping dconf and libpng" $rlRun_LOG
             else
-                rlRun -s "$tmt -d --insert --how install --package tree --package diffutils plan --name /existing"
+                rlRun -s "$tmt -dd --insert --how install --package tree --package diffutils plan --name /existing"
                 rlAssertGrep "packages already installed, skipping diffutils and tree" $rlRun_LOG
             fi
 
@@ -339,11 +339,11 @@ rlJournalStart
 
         rlPhaseStartTest "$phase_prefix Check-first option via CLI (--no-check-first)"
             if is_ubi "$image"; then
-                rlRun -s "$tmt -d --insert --how install --package dconf --no-check-first plan --name /empty$"
+                rlRun -s "$tmt -dd --insert --how install --package dconf --no-check-first plan --name /empty$"
                 rlAssertNotGrep "rpm -q --whatprovides dconf" $rlRun_LOG
                 rlAssertGrep "install.*dconf" $rlRun_LOG
             else
-                rlRun -s "$tmt -d --insert --how install --package tree --no-check-first plan --name /empty$"
+                rlRun -s "$tmt -dd --insert --how install --package tree --no-check-first plan --name /empty$"
                 rlAssertNotGrep "\(rpm -q --whatprovides tree >&2\| info -e tree\) " $rlRun_LOG
                 rlAssertGrep "\(install\|add\).*tree" $rlRun_LOG
             fi
