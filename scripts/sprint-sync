@@ -553,7 +553,10 @@ class SprintSync:
         field set at all times.
         """
         if self.dry:
+            click.echo("Changes would be applied.")
             return
+
+        click.echo("Applying changes...")
 
         for issue in self.to_set:
             issue.update(fields={self.planned_field: {"value": JIRA_PLANNED_VALUE}})
