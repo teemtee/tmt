@@ -1870,13 +1870,16 @@ def test_time_sleep_interrupted() -> None:
 
     sleeper.start()
 
-    time.sleep(TIME_SLEEP_DELAY / 4)  # noqa: TID251
+    try:
+        time.sleep(TIME_SLEEP_DELAY / 4)  # noqa: TID251
 
-    with contextlib.suppress(KeyboardInterrupt):
-        tmt.utils.signals._interrupt_handler(signal.SIGINT, None)
+        with contextlib.suppress(KeyboardInterrupt):
+            tmt.utils.signals._interrupt_handler(signal.SIGINT, None)
 
-    sleeper.join()
+        sleeper.join()
 
-    end = time.monotonic()
+        end = time.monotonic()
 
-    assert (TIME_SLEEP_DELAY / 4) < (end - start) < TIME_SLEEP_DELAY
+        assert (TIME_SLEEP_DELAY / 4) < (end - start) < TIME_SLEEP_DELAY
+    finally:
+        tmt.utils.signals._INTERRUPT_PENDING.clear()
