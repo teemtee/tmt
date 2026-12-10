@@ -5,9 +5,9 @@ tier: 4
     summary: Verify that reboot during test works
     test: ./basic.sh
 
-/out-of-band-reboot:
-    summary: Verify reconnect after an out-of-band reboot
-    test: ./out-of-band-reboot.sh
+/native-reboot:
+    summary: Verify that reconnect succeeds after a native reboot
+    test: ./native-reboot.sh
     tag+:
       - provision-only
       - provision-virtual
