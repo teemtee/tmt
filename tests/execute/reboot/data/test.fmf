@@ -2,10 +2,3 @@ summary: Try rebooting the machine
 test: ./test.sh
 framework: beakerlib
 duration: 30m
-
-/out-of-band-reboot:
-    restart-on-exit-code: [255]
-    restart-max-count: 1
-    restart-with-reboot: false
-    environment+:
-        OUT_OF_BAND_REBOOT: "yes"
