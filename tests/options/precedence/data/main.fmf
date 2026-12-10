@@ -1,0 +1,16 @@
+/plan:
+    discover:
+        how: fmf
+        test: fmf
+    execute:
+        how: tmt
+
+/test:
+    /env:
+        test: echo option from environment variable
+
+    /cli:
+        test: echo option from the command line
+
+    /fmf:
+        test: echo option from the fmf file
