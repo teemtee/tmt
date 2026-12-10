@@ -2249,6 +2249,7 @@ class Tree(tmt.utils.Common):
         self._tree = tree
         self._custom_fmf_context = fmf_context or FmfContext()
         self._additional_rules = additional_rules
+        self._adjusted = False
 
     @classmethod
     def grow(
@@ -2403,13 +2404,17 @@ class Tree(tmt.utils.Common):
                 ) from error
             except fmf.utils.FileError as error:
                 raise tmt.utils.GeneralError("Invalid yaml syntax.") from error
-            # Adjust metadata for current fmf context
+
+        # Adjust metadata for current fmf context, once per tree
+        if not self._adjusted:
             self._tree.adjust(
                 fmf.context.Context(**self.fmf_context),
                 case_sensitive=False,
                 decision_callback=create_adjust_callback(self._logger),
                 additional_rules=self._additional_rules,
             )
+            self._adjusted = True
+
         return self._tree
 
     @tree.setter
