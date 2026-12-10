@@ -81,6 +81,10 @@ tier: 3
     summary: Change test metadata within discover phase
     test: ./adjust-tests.sh
 
+/adjust-shell-tests:
+    summary: Evaluate adjust rules of inline shell tests
+    test: ./adjust-shell-tests.sh
+
 /require-test:
     summary: All required tests are discovered
     test: ./require-test.sh
