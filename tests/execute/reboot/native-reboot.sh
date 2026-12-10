@@ -6,10 +6,10 @@ rlJournalStart
         rlRun "PROVISION_HOW=${PROVISION_HOW:-virtual}"
         rlRun "run=\$(mktemp -d -p /var/tmp)" 0 "Create run directory"
         rlRun "set -o pipefail"
-        rlRun "pushd out-of-band-reboot"
+        rlRun "pushd native-reboot"
     rlPhaseEnd
 
-    rlPhaseStartTest "Reconnect after an out-of-band reboot ($PROVISION_HOW)"
+    rlPhaseStartTest "Reconnect after a native reboot ($PROVISION_HOW)"
         rlRun -s "tmt -vvv -ddd run --scratch -i $run -a provision -h $PROVISION_HOW"
         rlAssertGrep "SSH master process .* has been terminated unexpectedly" "$rlRun_LOG"
         rlAssertGrep "'try_whoami' still pending" "$rlRun_LOG"

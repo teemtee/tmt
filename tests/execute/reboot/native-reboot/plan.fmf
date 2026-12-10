@@ -1,4 +1,4 @@
-summary: Verify reconnect after an out-of-band reboot
+summary: Verify reconnect after a native reboot
 
 discover:
     how: fmf

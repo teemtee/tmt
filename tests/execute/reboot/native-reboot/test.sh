@@ -14,7 +14,7 @@ rlJournalStart
         done
     rlPhaseEnd
 
-    rlPhaseStartTest "Reboot the guest outside of tmt"
+    rlPhaseStartTest "Reboot the guest natively"
         if [ "$TMT_TEST_RESTART_COUNT" == "0" ]; then
             # Stop sshd before rebooting so reconnect waits while the guest is down.
             rlRun "systemctl stop sshd"
@@ -24,6 +24,6 @@ rlJournalStart
             exit 1
         fi
 
-        rlLog "The guest rebooted externally and the test was restarted."
+        rlLog "The guest rebooted natively and the test was restarted."
     rlPhaseEnd
 rlJournalEnd
