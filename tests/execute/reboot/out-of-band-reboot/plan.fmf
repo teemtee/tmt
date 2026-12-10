@@ -1,0 +1,10 @@
+summary: Verify reconnect after an out-of-band reboot
+
+discover:
+    how: fmf
+
+provision:
+    how: container
+
+execute:
+    how: tmt
