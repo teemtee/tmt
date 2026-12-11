@@ -442,7 +442,7 @@ class ProvisionBootc(tmt.steps.provision.ProvisionPlugin[BootcData]):
 
         if data.build_disk_image_only:
             logger.info("The disk image is converted and saved")
-            logger.info(data.image)
+            logger.info(data.image, level=2)
             return
 
         data.containerimage = containerimage
