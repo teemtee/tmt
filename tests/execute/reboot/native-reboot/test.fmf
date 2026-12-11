@@ -2,4 +2,10 @@ summary: Reboot the guest natively
 test: ./test.sh
 framework: beakerlib
 duration: 30m
+# SSH reports exit code 255 when the guest disappears. Keep this as a
+# temporary way to exercise reconnect/restart for an unscheduled reboot;
+# it can also match unrelated SSH disturbances. Replace it with reboot-aware
+# detection once that mechanism is available.
+# See https://github.com/teemtee/tmt/pull/5293 and
+# https://github.com/teemtee/tmt/pull/5293#discussion_r4890048413.
 restart-on-exit-code: [255]
