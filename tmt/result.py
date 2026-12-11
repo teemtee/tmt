@@ -1,4 +1,5 @@
 import enum
+from datetime import UTC, datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any, Callable, Optional, cast
 
 import fmf.utils
@@ -171,6 +172,62 @@ def _unserialize_fmf_id(serialized: 'tmt.base.core._RawFmfId') -> 'tmt.base.core
     return FmfId.from_spec(serialized)
 
 
+def _unserialize_timestamp(value: Any) -> Optional[datetime]:
+    """
+    Unserialize a result timestamp from serialized ``str`` or YAML ``datetime``.
+    """
+
+    if value is None:
+        return None
+
+    # YAML loaders turn unquoted full timestamps into ``datetime`` (or
+    # ``ruamel.yaml.timestamp.TimeStamp``) instances; check ``datetime``
+    # before rejecting non-strings because ``datetime`` subclasses ``date``.
+    if isinstance(value, datetime):
+        parsed = datetime(
+            value.year,
+            value.month,
+            value.day,
+            value.hour,
+            value.minute,
+            value.second,
+            value.microsecond,
+            tzinfo=UTC if value.tzinfo is None else value.tzinfo,
+            fold=value.fold,
+        )
+        offset = parsed.utcoffset()
+        if offset is None or offset % timedelta(minutes=1) != timedelta(0):
+            raise tmt.utils.SpecificationError(f"Malformed timestamp '{value}'.")
+        tzname = parsed.tzname()
+        if (
+            isinstance(parsed.tzinfo, timezone)
+            and tzname is not None
+            and tzname.startswith(('+', '-'))
+            and tmt.utils._TIMESTAMP_OFFSET_PATTERN.fullmatch(tzname) is None
+        ):
+            raise tmt.utils.SpecificationError(f"Malformed timestamp '{value}'.")
+        return parsed
+
+    if not isinstance(value, str):
+        raise tmt.utils.SpecificationError(f"Malformed timestamp '{value}'.")
+
+    return tmt.utils.parse_timestamp(value)
+
+
+def _unserialize_duration(value: Any) -> Optional[timedelta]:
+    """
+    Unserialize a result duration string into ``timedelta``.
+    """
+
+    if value is None:
+        return None
+
+    if not isinstance(value, str):
+        raise tmt.utils.SpecificationError(f"Malformed duration '{value}'.")
+
+    return tmt.utils.parse_duration(value)
+
+
 @container
 class BaseResult(SerializableContainer):
     """
@@ -198,9 +255,21 @@ class BaseResult(SerializableContainer):
         unserialize=lambda value: [Path(log) for log in value],
     )
 
-    start_time: Optional[str] = None
-    end_time: Optional[str] = None
-    duration: Optional[str] = None
+    start_time: Optional[datetime] = field(
+        default=cast(Optional[datetime], None),
+        serialize=lambda value: None if value is None else tmt.utils.format_timestamp(value),
+        unserialize=_unserialize_timestamp,
+    )
+    end_time: Optional[datetime] = field(
+        default=cast(Optional[datetime], None),
+        serialize=lambda value: None if value is None else tmt.utils.format_timestamp(value),
+        unserialize=_unserialize_timestamp,
+    )
+    duration: Optional[timedelta] = field(
+        default=cast(Optional[timedelta], None),
+        serialize=lambda value: None if value is None else tmt.utils.format_duration(value),
+        unserialize=_unserialize_duration,
+    )
 
     def __post_init__(self) -> None:
         self.original_result = self.result
@@ -376,9 +445,9 @@ class Result(BaseResult):
             context=invocation.phase.step.plan.fmf_context,
             result=result,
             note=note or [],
-            start_time=invocation.stopwatch.start_time_formatted,
-            end_time=invocation.stopwatch.end_time_formatted,
-            duration=invocation.stopwatch.duration_formatted,
+            start_time=invocation.stopwatch.start_time,
+            end_time=invocation.stopwatch.end_time,
+            duration=invocation.stopwatch.duration,
             ids={**invocation.test.ids, **(ids or {})},
             log=log or [],
             guest=ResultGuestData.from_test_invocation(invocation=invocation),

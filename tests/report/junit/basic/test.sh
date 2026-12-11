@@ -18,7 +18,7 @@ rlJournalStart
             rlAssertGrep 'fail</failure>' "junit.xml"
 
             # Test the escape of special characters
-            rlAssertGrep '<testcase name="/test/shell/escape&quot;&lt;speci&amp;l&gt;_chars">' "junit.xml"
+            rlAssertGrep '<testcase name="/test/shell/escape&quot;&lt;speci&amp;l&gt;_chars" time="[[:digit:]]\+\.[[:digit:]]\+">' "junit.xml"
             rlAssertGrep '<system-out>&lt;speci&amp;l&gt;"chars and control chars</system-out>' "junit.xml"
 
             # Check there is no schema problem reported

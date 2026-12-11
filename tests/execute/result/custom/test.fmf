@@ -33,3 +33,9 @@ result: custom
 /wrong-json-content:
     summary: results.json with wrong key in results JSON
     test: cp wrong_results.json ${TMT_TEST_DATA}/results.json
+/unquoted-yaml-timestamp:
+    summary: results.yaml with unquoted ISO timestamps
+    test: 'echo "- {name: /test/unquoted, result: pass, start-time: 2024-08-15T13:15:06.123456+00:00, end-time: 2024-08-15 13:15:40}" > ${TMT_TEST_DATA}/results.yaml'
+/wrong-yaml-timestamp:
+    summary: results.yaml with date-only start-time values
+    test: 'printf "%s\n" "- {name: /test/unquoted-date, result: pass, start-time: 2024-08-15}" "- {name: /test/quoted-date, result: pass, start-time: ''2024-08-15''}" > ${TMT_TEST_DATA}/results.yaml'
