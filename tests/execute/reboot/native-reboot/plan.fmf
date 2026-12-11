@@ -4,7 +4,7 @@ discover:
     how: fmf
 
 provision:
-    how: container
+    how: virtual
 
 execute:
     how: tmt
