@@ -993,7 +993,7 @@ class Discover(tmt.steps.Step):
         for test_origin in self.tests():
             test_origin.test.serial_number = self.plan.draw_test_serial_number(test_origin.test)
 
-        # Show fmf identifiers for tests discovered in plan
+        # Just show fmf identifiers for tests discovered in plan and exit
         # TODO: This part should go into the 'fmf.py' module
         if self.opt('fmf_id'):
             if self.tests(enabled=True):

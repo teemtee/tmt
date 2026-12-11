@@ -1402,12 +1402,10 @@ class Test(
         """
         tests = [style(str(test), fg='red') for test in tree.tests()]
         logger.print(
-            style(
-                'Found {}{}{}.'.format(
-                    listed(tests, 'test'), ': ' if tests else '', listed(tests, max=12)
-                ),
-                fg='blue',
-            )
+            'Found {}{}{}.'.format(
+                listed(tests, 'test'), ': ' if tests else '', listed(tests, max=12)
+            ),
+            color='blue',
         )
 
     @staticmethod
@@ -2139,12 +2137,10 @@ class Story(
         """
         stories = [style(str(story), fg='red') for story in tree.stories()]
         logger.print(
-            style(
-                'Found {}{}{}.'.format(
-                    listed(stories, 'story'), ': ' if stories else '', listed(stories, max=12)
-                ),
-                fg='blue',
-            )
+            'Found {}{}{}.'.format(
+                listed(stories, 'story'), ': ' if stories else '', listed(stories, max=12)
+            ),
+            color='blue',
         )
 
     def show(self) -> None:

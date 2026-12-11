@@ -183,7 +183,7 @@ def write_markdown(path: Path, content: dict[str, str], logger: tmt.log.Logger) 
 
     try:
         path.write_text(to_print, encoding='utf-8')
-        logger.print(style(f"Test case successfully stored into '{path}'.", fg='magenta'))
+        logger.print(f"Test case successfully stored into '{path}'.", color='magenta')
     except OSError as error:
         raise ConvertError(f"Unable to write '{path}'.") from error
 
@@ -350,7 +350,7 @@ def read_datafile(
             for variable in variables:
                 key, value = variable.split('=', maxsplit=1)
                 data['environment'][key] = value
-            logger.print(style('environment:', fg='green'))
+            logger.print('environment:', color='green')
             logger.print(format_value(data['environment']))
 
     def sanitize_name(name: str) -> str:
@@ -465,11 +465,11 @@ def read(
         if 'metadata' in filenames:
             filename = 'metadata'
             restraint_file = True
-            logger.print(style('Restraint file ', fg='blue'), nl=False)
+            logger.print('Restraint file ', color='blue', nl=False)
         elif 'Makefile' in filenames:
             filename = 'Makefile'
             makefile_file = True
-            logger.print(style('Makefile ', fg='blue'), nl=False)
+            logger.print('Makefile ', color='blue', nl=False)
         else:
             raise ConvertError("Unable to find any metadata file.")
     elif makefile:
@@ -477,13 +477,13 @@ def read(
             raise ConvertError("Unable to find Makefile")
         filename = 'Makefile'
         makefile_file = True
-        logger.print(style('Makefile ', fg='blue'), nl=False)
+        logger.print('Makefile ', color='blue', nl=False)
     elif restraint:
         if 'metadata' not in filenames:
             raise ConvertError("Unable to find restraint metadata file")
         filename = 'metadata'
         restraint_file = True
-        logger.print(style('Restraint ', fg='blue'), nl=False)
+        logger.print('Restraint ', color='blue', nl=False)
 
     if filename is None and not polarion:
         raise GeneralError('Filename is not defined and there is no import from Polarion')
@@ -589,15 +589,13 @@ def read(
         run_target_list = target_content_run()
         run_target_list.remove(data["test"])
         if run_target_list:
-            logger.print(style("warn: Extra lines detected in the 'run' target:", fg="yellow"))
+            logger.print("warn: Extra lines detected in the 'run' target:", color="yellow")
             for line in run_target_list:
                 logger.print(f"    {line}")
 
         build_target_list = target_content_build()
         if len(build_target_list) > 1:
-            logger.print(
-                style("warn: Multiple lines detected in the 'build' target:", fg="yellow")
-            )
+            logger.print("warn: Multiple lines detected in the 'build' target:", color="yellow")
             for line in build_target_list:
                 logger.print(f"    {line}")
 
@@ -617,7 +615,7 @@ def read(
 
     # Purpose (extract everything after the header as a description)
     if purpose:
-        logger.print(style('Purpose ', fg='blue'), nl=False)
+        logger.print('Purpose ', color='blue', nl=False)
         purpose_path = path / 'PURPOSE'
         try:
             content = purpose_path.read_text(encoding='utf-8')
@@ -625,7 +623,7 @@ def read(
             for header in ['PURPOSE', 'Description', 'Author']:
                 content = re.sub(f'^{header}.*\n', '', content)
             data['description'] = content.lstrip('\n')
-            logger.print(style('description:', fg='green'))
+            logger.print('description:', color='green')
             logger.print(data['description'].rstrip('\n'))
         except OSError:
             logger.print("not found.")
@@ -728,7 +726,7 @@ def read_nitrate(
         raise ConvertError('Install tmt+test-convert to import metadata.') from error
 
     # Check test case
-    logger.print(style('Nitrate ', fg='blue'), nl=False)
+    logger.print('Nitrate ', color='blue', nl=False)
     if beaker_task is None:
         raise ConvertError('No test name detected for nitrate search')
 
@@ -781,7 +779,7 @@ def read_nitrate(
     md_path = Path.cwd() / 'test.md'
     if md_content:
         if dry_run:
-            logger.print(style(f"Test case would be stored into '{md_path}'.", fg='magenta'))
+            logger.print(f"Test case would be stored into '{md_path}'.", color='magenta')
         else:
             write_markdown(md_path, md_content, logger)
     elif dry_run:
@@ -789,7 +787,7 @@ def read_nitrate(
     else:
         try:
             md_path.unlink()
-            logger.print(style(f"Test case file '{md_path}' successfully removed.", fg='magenta'))
+            logger.print(f"Test case file '{md_path}' successfully removed.", color='magenta')
         except FileNotFoundError:
             pass
         except OSError as error:
@@ -877,11 +875,9 @@ def read_polarion(
         common_data.pop('filename', None)
         common_data.pop(tmt.identifier.ID_KEY, None)
         logger.print(
-            style(
-                'You are trying to match one Polarion case to multiple Nitrate cases, '
-                'please run export and sync these test cases',
-                fg='red',
-            )
+            'You are trying to match one Polarion case to multiple Nitrate cases, '
+            'please run export and sync these test cases',
+            color='red',
         )
 
     # Remove filename for a single test case to keep default name
@@ -905,7 +901,7 @@ def read_polarion_case(
     file_name: Optional[str] = None
 
     # Find Polarion case
-    logger.print(style('Polarion ', fg='blue'), nl=False)
+    logger.print('Polarion ', color='blue', nl=False)
     if polarion_case_id:  # If we have Polarion ID we can ignore other data
         if ':' in polarion_case_id:
             polarion_case_id, file_name = polarion_case_id.split(':', 1)
@@ -961,7 +957,7 @@ def read_polarion_case(
                     continue  # skip empty lines
                 key, value = envvar.split('=', maxsplit=1)
                 current_data['environment'][key] = value
-            logger.print(style('environment variables:', fg='green'))
+            logger.print('environment variables:', color='green')
             logger.print(format_value(current_data['environment']))
         current_data['description'] = description
         logger.print(style('description: ', fg='green') + current_data['description'])
@@ -997,11 +993,9 @@ def read_polarion_case(
                 polarion_case.reload()
                 if not polarion_case.tmtid:
                     logger.print(
-                        style(
-                            f"Can't add ID because {polarion_case.project_id} project "
-                            "doesn't have the 'tmtid' field defined.",
-                            fg='yellow',
-                        )
+                        f"Can't add ID because {polarion_case.project_id} project "
+                        "doesn't have the 'tmtid' field defined.",
+                        color='yellow',
                     )
     current_data[tmt.identifier.ID_KEY] = uuid
     logger.print(style('ID: ', fg='green') + uuid)
@@ -1132,7 +1126,7 @@ def read_nitrate_case(
         if not data['environment']:
             data.pop('environment')
         else:
-            logger.print(style('environment:', fg='green'))
+            logger.print('environment:', color='green')
             logger.print(format_value(data['environment']))
     # Possible multihost tag (detected in Makefile)
     if makefile_data:
@@ -1176,7 +1170,7 @@ def read_nitrate_case(
     relevancy = extract_relevancy(testcase.notes, field)
     if relevancy:
         data['adjust'] = relevancy_to_adjust(relevancy, logger)
-        logger.print(style('adjust:', fg='green'))
+        logger.print('adjust:', color='green')
         logger.print(tmt.utils.to_yaml(data['adjust']).strip())
 
     # Extend bugs detected from Makefile with those linked in Nitrate
@@ -1196,7 +1190,7 @@ def read_nitrate_case(
         extra_pepa = field.get('pepa')
         if extra_pepa:
             data['extra-pepa'] = extra_pepa
-            logger.print(style('extra-pepa:', fg='green'))
+            logger.print('extra-pepa:', color='green')
             logger.print(data['extra-pepa'].rstrip('\n'))
     except tmt.utils.StructuredFieldError:
         pass
@@ -1204,7 +1198,7 @@ def read_nitrate_case(
         extra_hardware = field.get('hardware')
         if extra_hardware:
             data['extra-hardware'] = extra_hardware
-            logger.print(style('extra-hardware:', fg='green'))
+            logger.print('extra-hardware:', color='green')
             logger.print(data['extra-hardware'].rstrip('\n'))
     except tmt.utils.StructuredFieldError:
         pass
@@ -1233,18 +1227,14 @@ def adjust_runtest(path: Path, logger: tmt.log.Logger) -> None:
             for line in lines:
                 if rhts_line in line:
                     logger.print(
-                        style(
-                            "Removing sourcing of 'rhts-environment.sh' from 'runtest.sh'.",
-                            fg='magenta',
-                        )
+                        "Removing sourcing of 'rhts-environment.sh' from 'runtest.sh'.",
+                        color='magenta',
                     )
                 elif old_beakerlib_path1 in line or old_beakerlib_path2 in line:
                     runtest.write(new_beakerlib_path)
                     logger.print(
-                        style(
-                            "Replacing old beakerlib path with new one in 'runtest.sh'.",
-                            fg='magenta',
-                        )
+                        "Replacing old beakerlib path with new one in 'runtest.sh'.",
+                        color='magenta',
                     )
                 else:
                     runtest.write(line)
@@ -1285,7 +1275,7 @@ def write(path: Path, data: NitrateDataType, logger: tmt.log.Logger, quiet: bool
     except OSError as error:
         raise ConvertError(f"Unable to write '{path}'") from error
     if not quiet:
-        logger.print(style(f"Metadata successfully stored into '{path}'.", fg='magenta'))
+        logger.print(f"Metadata successfully stored into '{path}'.", color='magenta')
 
 
 def relevancy_to_adjust(

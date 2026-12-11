@@ -846,12 +846,10 @@ class Plan(
         """
         plans = [style(str(plan), fg='red') for plan in tree.plans()]
         logger.print(
-            style(
-                'Found {}{}{}.'.format(
-                    listed(plans, 'plan'), ': ' if plans else '', listed(plans, max=12)
-                ),
-                fg='blue',
-            )
+            'Found {}{}{}.'.format(
+                listed(plans, 'plan'), ': ' if plans else '', listed(plans, max=12)
+            ),
+            color='blue',
         )
 
     @staticmethod
