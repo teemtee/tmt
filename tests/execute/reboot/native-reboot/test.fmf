@@ -3,5 +3,3 @@ test: ./test.sh
 framework: beakerlib
 duration: 30m
 restart-on-exit-code: [255]
-restart-max-count: 1
-restart-with-reboot: false
