@@ -1,0 +1,4 @@
+description: |
+    The verbosity levels of the ``tmt run`` output were adjusted to
+    follow the :ref:`logging guidelines<logging>` and provide a more
+    concise user experience.

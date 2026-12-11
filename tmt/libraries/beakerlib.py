@@ -175,7 +175,7 @@ class BeakerLib(Library):
             fmf_path = parent.data.path
         path = parent.test_dir / fmf_path
         identifier.path = path
-        parent.debug(f"Resolving library '{identifier.nick}' to discovered tests: {path}")
+        parent.debug(f"Resolving library '{identifier.nick}' to discovered tests: {path}", level=2)
 
         return BeakerLibFromPath.from_identifier(
             identifier=identifier,
@@ -230,7 +230,7 @@ class BeakerLib(Library):
             # Use the already cached library as the source
             self.parent.debug(
                 f"Reusing previously fetched library '{self}' from {cached_library.ref_formatted}",
-                level=3,
+                level=2,
             )
             self.tree = cached_library.tree
             self.require = []
@@ -238,7 +238,7 @@ class BeakerLib(Library):
             return
 
         # Otherwise do the actual fetch and finalize the library
-        self.parent.debug(f"Fetch library '{self}'.", level=3)
+        self.parent.debug(f"Fetch library '{self}'.", level=2)
         try:
             self._do_fetch(local_repo_path)
         except (tmt.utils.RunError, tmt.utils.RetryError, tmt.utils.GitUrlError) as error:
@@ -247,7 +247,7 @@ class BeakerLib(Library):
             if self.format == 'rpm':
                 # Print this message only for the first attempt
                 if not isinstance(error, tmt.utils.GitUrlError):
-                    self.parent.debug(f"Repository '{self.url}' not found.")
+                    self.parent.debug(f"Repository '{self.url}' not found.", level=2)
                 raise LibraryError from error
             # Mark self.url as known to be missing
             self.parent.fail(f"Failed to fetch library '{self}' from '{self.url}'.")
@@ -268,7 +268,9 @@ class BeakerLib(Library):
             # Fallback to install during the prepare step if in rpm format
             if self.format == 'rpm':
                 self.parent.debug(
-                    f"Library '{self.name.lstrip('/')}' not found in the '{self.identifier}' repo."
+                    f"Library '{self.name.lstrip('/')}' not found"
+                    f" in the '{self.identifier}' repo.",
+                    level=2,
                 )
                 raise LibraryError
             raise tmt.utils.GeneralError(f"Library '{self.name}' not found in '{self.repo}'.")
@@ -319,7 +321,7 @@ class BeakerLibFromUrl(BeakerLib):
         assert parent is not None  # narrow type
         assert isinstance(identifier, DependencyFmfId)  # narrow type
         assert identifier.url  # narrow type
-        parent.debug(f"Detected library '{identifier.to_minimal_spec()}'.", level=3)
+        parent.debug(f"Detected library '{identifier.to_minimal_spec()}'.", level=2)
 
         # Strip the '.git' suffix from url for known forges
         url = identifier.url
@@ -358,10 +360,10 @@ class BeakerLibFromUrl(BeakerLib):
         clone_dir = self.parent.clone_dirpath / repo_unique_name
         if cached_library := self._git_clone_cache.get(clone_dir):
             self.parent.debug(
-                f"Repo '{self.identifier}' was already cloned from '{cached_library}'.", level=3
+                f"Repo '{self.identifier}' was already cloned from '{cached_library}'.", level=2
             )
         else:
-            self.parent.debug(f"Cloning '{self.identifier}' for '{self}'.", level=3)
+            self.parent.debug(f"Cloning '{self.identifier}' for '{self}'.", level=2)
 
             tmt.utils.git.git_clone(
                 url=self.url,
@@ -408,7 +410,7 @@ class BeakerLibFromUrl(BeakerLib):
         except tmt.utils.RunError as error:
             # Fallback to install during the prepare step if in rpm format
             if self.format == 'rpm':
-                self.parent.debug(f"Invalid reference '{self.ref}'.")
+                self.parent.debug(f"Invalid reference '{self.ref}'.", level=2)
                 raise LibraryError from error
             self.parent.fail(f"Reference '{self.ref}' for library '{self}' not found.")
             raise
@@ -418,23 +420,23 @@ class BeakerLibFromUrl(BeakerLib):
             'commit-hash',
             tmt.utils.git.git_hash(directory=clone_dir, logger=self._logger),
             color='green',
-            level=1,
+            level=2,
         )
 
         # Copy only the required library
         library_path: Path = clone_dir / self.fmf_node_path.unrooted()
         local_library_path: Path = directory / self.fmf_node_path.unrooted()
         if not library_path.exists():
-            self.parent.debug(f"Failed to find library {self} at {self.url}")
+            self.parent.debug(f"Failed to find library {self} at {self.url}", level=2)
             raise LibraryError
-        self.parent.debug(f"Library {self} is copied into {directory}")
+        self.parent.debug(f"Library {self} is copied into {directory}", level=2)
         tmt.utils.filesystem.copy_tree(library_path, local_library_path, self._logger)
 
         self.parent.info(
             'using remote git library',
             cast(dict[str, str], self.identifier.to_minimal_dict()),
             color='green',
-            level=3,
+            level=2,
         )
 
         # Remove metadata file(s) and create one with full data
@@ -521,10 +523,10 @@ class BeakerLibFromPath(BeakerLib):
         library_path = self.fmf_node_path
         local_library_path = directory / self.name.strip('/')
         if not library_path.exists():
-            self.parent.debug(f"Failed to find library {self} at {self.path}")
+            self.parent.debug(f"Failed to find library {self} at {self.path}", level=2)
             raise LibraryError
 
-        self.parent.debug(f"Copy local library '{self.fmf_node_path}' to '{directory}'.", level=3)
+        self.parent.debug(f"Copy local library '{self.fmf_node_path}' to '{directory}'.", level=2)
         # Copy only the required library
         tmt.utils.filesystem.copy_tree(library_path, local_library_path, self._logger)
         # Remove metadata file(s) and create one with full data

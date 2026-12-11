@@ -39,7 +39,7 @@ rlJournalStart
     rlPhaseEnd
 
     rlPhaseStartTest "Prepare"
-        rlRun -s "tmt -vvv run --scratch --id $run discover provision prepare plan -n plans"
+        rlRun -s "tmt -vvv -d run --scratch --id $run discover provision prepare plan -n plans"
 
         rlRun "grep '^            #1: essential-requires on client-1 (client), client-2 (client) and server (server)' $rlRun_LOG"
         rlRun "grep '^            #2: default-0 on client-1 (client) and client-2 (client)' $rlRun_LOG"
@@ -85,7 +85,7 @@ rlJournalStart
     rlPhaseEnd
 
     rlPhaseStartTest "Execute"
-        rlRun -s "tmt -vvv run --scratch --id $run discover provision execute finish cleanup plan -n plans"
+        rlRun -s "tmt -vvv -d run --scratch --id $run discover provision execute finish cleanup plan -n plans"
 
         rlRun "grep 'summary: 7 tests executed' $rlRun_LOG"
 

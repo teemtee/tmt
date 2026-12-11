@@ -500,8 +500,8 @@ class ReportReportPortal(tmt.steps.report.ReportPlugin[ReportReportPortalData]):
         Check the endpoint response and raise an exception if needed
         """
 
-        self.debug("Response code from the endpoint", response.status_code)
-        self.debug("Message from the endpoint", response.text)
+        self.debug("Response code from the endpoint", response.status_code, level=2)
+        self.debug("Message from the endpoint", response.text, level=2)
 
         if not response.ok:
             raise tmt.utils.ReportError(

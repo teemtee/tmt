@@ -245,7 +245,7 @@ class PidFileContext(StepContext):
         wrapper_filename = safe_filename(filename_template, self.phase, self.guest, **variables)
 
         wrapper_filepath = path / wrapper_filename
-        self.logger.debug(f'{label} wrapper', wrapper_filepath)
+        self.logger.debug(f'{label} wrapper', wrapper_filepath, level=3)
 
         wrapper = ShellScript(template.render(GUEST=self.guest, **variables).strip())
         self.logger.debug(f'{label} wrapper', wrapper, level=3)

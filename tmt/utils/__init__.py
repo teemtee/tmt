@@ -2068,7 +2068,7 @@ class Common(_CommonBase, metaclass=_CommonMeta):
 
         directory = path or self._workdir_name()
         if directory is not None and directory.is_dir():
-            self.debug(f"Clean up workdir '{directory}'.", level=2)
+            self.debug(f"Clean up workdir '{directory}'.", level=3)
             shutil.rmtree(directory)
         self._workdir = None
 
@@ -4201,7 +4201,7 @@ def create_directory(
     if exc:
         raise FileError(message) from exc
 
-    logger.debug(message)
+    logger.debug(message, level=3)
 
     if quiet:
         return
@@ -4279,7 +4279,7 @@ def create_file(
     if exc:
         raise FileError(message) from exc
 
-    logger.debug(message)
+    logger.debug(message, level=3)
 
     if quiet:
         return
@@ -4384,19 +4384,19 @@ class RetryStrategy(urllib3.util.retry.Retry):
         Log current GitHub rate limit information
         """
 
-        self.logger.debug("Limit", headers.get('X-RateLimit-Limit', 'unknown'))
-        self.logger.debug("Remaining", headers.get('X-RateLimit-Remaining', 'unknown'))
-        self.logger.debug("Reset", headers.get('X-RateLimit-Reset', 'unknown'))
-        self.logger.debug("Resource", headers.get('X-RateLimit-Resource', 'unknown'))
+        self.logger.debug("Limit", headers.get('X-RateLimit-Limit', 'unknown'), level=3)
+        self.logger.debug("Remaining", headers.get('X-RateLimit-Remaining', 'unknown'), level=3)
+        self.logger.debug("Reset", headers.get('X-RateLimit-Reset', 'unknown'), level=3)
+        self.logger.debug("Resource", headers.get('X-RateLimit-Resource', 'unknown'), level=3)
 
     def _log_response_info(self, response: HTTPResponse) -> None:
         """
         Log detailed response information for debugging
         """
 
-        self.logger.debug("Response status", response.status)
-        self.logger.debug("Response headers", dict(response.headers))
-        self.logger.debug("Response text", response.data.decode('utf-8'))
+        self.logger.debug("Response status", response.status, level=3)
+        self.logger.debug("Response headers", dict(response.headers), level=3)
+        self.logger.debug("Response text", response.data.decode('utf-8'), level=3)
 
     # Override parent implementation - use its code, sure, but then add
     # custom logging, and propagate the return value.
@@ -4513,7 +4513,8 @@ class RetryStrategy(urllib3.util.retry.Retry):
             )
             if self.logger:
                 self.logger.debug(
-                    f"Rate limit error detection: {is_rate_limit} (message: {error_msg})"
+                    f"Rate limit error detection: {is_rate_limit} (message: {error_msg})",
+                    level=3,
                 )
             return is_rate_limit
         except (ValueError, AttributeError) as e:
@@ -4742,6 +4743,9 @@ class UpdatableMessage(contextlib.AbstractContextManager):  # type: ignore[type-
         return self
 
     def __exit__(self, *args: object) -> None:
+        if not self.enabled:
+            return
+
         if self.clear_on_exit:
             self.clear()
 
@@ -6248,6 +6252,7 @@ def retry(
                 'retry',
                 f"{label} failed, {attempts - i} retries left, "
                 f"trying again in {interval:.2f} seconds.",
+                level=2,
             )
             logger.fail(str(exc))
             time.sleep(interval)

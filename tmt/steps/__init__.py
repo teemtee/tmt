@@ -1090,14 +1090,14 @@ class Step(
         # order to cover a very frequent use case 'tmt run --last report'
         # FIXME find a better way how to enable always-force per plugin
         if isinstance(self, tmt.steps.report.Report) and self.data[0].how in ['display', 'html']:
-            self.debug("Report step always force mode enabled.")
+            self.debug("Report step always force mode enabled.", level=2)
             self._workdir_cleanup()
             self.status('todo')
 
         # Nothing more to do when the step is already done and not asked
         # to run again
         if self.status() == 'done' and not self.should_run_again:
-            self.debug('Step is done, not touching its data.')
+            self.debug('Step is done, not touching its data.', level=2)
             return
 
         # Run through CLI invocations once more: `wake()` might have been called
@@ -1118,7 +1118,7 @@ class Step(
         The step may be revisited by future tmt invocations.
         """
 
-        self.debug(f"Suspending step '{self.name}'.")
+        self.debug(f"Suspending step '{self.name}'.", level=2)
 
     def _apply_cli_invocations(self, raw_data: list[_RawStepData]) -> list[_RawStepData]:
         # Override step data with command line options
@@ -1690,7 +1690,7 @@ class Step(
         self.info(self.name, color='blue')
         # Show workdir in verbose mode
         if self.workdir:
-            self.debug('workdir', self.workdir, color='magenta')
+            self.debug('workdir', self.workdir, color='magenta', level=3)
 
     def prune(self, logger: tmt.log.Logger) -> None:
         """
@@ -2357,7 +2357,7 @@ class BasePlugin(
         )
 
         if self.step.status() == 'done':
-            self.debug('step is done, not overwriting plugin data')
+            self.debug('step is done, not overwriting plugin data', level=2)
             return
 
         # TODO: conflicts with `upgrade` plugin which does this on purpose :/
@@ -3546,7 +3546,7 @@ class Topology(SerializableContainer):
         environment = Environment()
 
         for filepath in topology_filepaths:
-            logger.debug('test topology', filepath)
+            logger.debug('test topology', filepath, level=2)
 
             guest.push(
                 source=filepath,
@@ -3635,6 +3635,9 @@ class PhaseQueue(tmt.queue.Queue[Union[ActionTask, PluginTask[StepDataT, PluginR
     Queue class for running phases on guests
     """
 
+    # Task headers help to visually separate individual phases
+    show_task_headers = True
+
     def enqueue_action(self, *, phase: Action) -> bool:
         return self.enqueue_task(ActionTask(phase, phase._logger))
 
@@ -3676,7 +3679,7 @@ class PushTask(tmt.queue.MultiGuestTask[None]):
     def run_on_guest(self, guest: 'Guest', logger: tmt.log.Logger) -> None:
         source, destination = self.mapping(guest)
 
-        logger.debug(f"Sync to guest '{guest.name}' '{source}' => '{destination}'")
+        logger.debug(f"Sync to guest '{guest.name}' '{source}' => '{destination}'", level=2)
 
         guest.push(source=source, destination=destination)
 
@@ -3703,7 +3706,7 @@ class PullTask(tmt.queue.MultiGuestTask[None]):
     def run_on_guest(self, guest: 'Guest', logger: tmt.log.Logger) -> None:
         source, destination = self.mapping(guest)
 
-        logger.debug(f"Sync from guest '{guest.name}' '{source}' => '{destination}'")
+        logger.debug(f"Sync from guest '{guest.name}' '{source}' => '{destination}'", level=2)
 
         guest.pull(source=source, destination=destination)
 

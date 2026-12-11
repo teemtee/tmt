@@ -233,7 +233,7 @@ class DiscoverPlugin(tmt.steps.GuestlessPlugin[DiscoverStepDataT, None]):
 
             # Patching and rediscovery happen later in the prepare step
             if self.data.dist_git_download_only:
-                self.debug("Do not extract sources as 'dist-git-download-only' is set.")
+                self.debug("Do not extract sources as 'dist-git-download-only' is set.", level=2)
             else:
                 if not self.step.plan.prepare.enabled:
                     self.warn("Sources will not be extracted, prepare step is not enabled.")
@@ -332,9 +332,9 @@ class DiscoverPlugin(tmt.steps.GuestlessPlugin[DiscoverStepDataT, None]):
         :param url: URL of the remote source.
         :returns: Potential path to the metadata tree root within the fetched source.
         """
-        self.info('url', url, color='green')
+        self.info('url', url, color='green', level=1)
         if self.data.url_content_type == "git":
-            self.debug(f"Clone '{url}' to '{self.test_dir}'.")
+            self.debug(f"Clone '{url}' to '{self.test_dir}'.", level=2)
 
             tmt.utils.git.git_clone(
                 url=url,
@@ -344,7 +344,7 @@ class DiscoverPlugin(tmt.steps.GuestlessPlugin[DiscoverStepDataT, None]):
             )
         elif self.data.url_content_type == "archive":
             archive_path = tmt.utils.url.download(url, self.phase_workdir, logger=self._logger)
-            self.debug(f"Extracting archive to '{self.test_dir}'.")
+            self.debug(f"Extracting archive to '{self.test_dir}'.", level=2)
             shutil.unpack_archive(archive_path, self.test_dir)
         else:
             raise ValueError(
@@ -374,7 +374,7 @@ class DiscoverPlugin(tmt.steps.GuestlessPlugin[DiscoverStepDataT, None]):
 
         if path is None or path.resolve() == Path.cwd().resolve():
             return Path('')
-        self.info('path', path, color='green')
+        self.info('path', path, color='green', level=1)
         return path
 
     def checkout_ref(self) -> None:
@@ -382,12 +382,12 @@ class DiscoverPlugin(tmt.steps.GuestlessPlugin[DiscoverStepDataT, None]):
         Resolve dynamic reference and perform checkout based on phase configuration
         """
         if not self.test_dir.exists():
-            self.debug('Test directory does not exist, skipping ref checkout.')
+            self.debug('Test directory does not exist, skipping ref checkout.', level=2)
             return
 
         # Check if we are in a git repository
         if not tmt.utils.git.git_root(fmf_root=self.test_dir, logger=self._logger):
-            self.debug('Not a git repository, skipping ref checkout.')
+            self.debug('Not a git repository, skipping ref checkout.', level=2)
             return
 
         # Prepare path of the dynamic reference
@@ -402,8 +402,8 @@ class DiscoverPlugin(tmt.steps.GuestlessPlugin[DiscoverStepDataT, None]):
             raise tmt.utils.DiscoverError("Could not resolve dynamic reference") from error
 
         if ref:
-            self.info('ref', ref, color='green')
-            self.debug(f"Checkout ref '{ref}'.")
+            self.info('ref', ref, color='green', level=1)
+            self.debug(f"Checkout ref '{ref}'.", level=2)
             self.run(Command('git', 'checkout', '-f', ref), cwd=self.test_dir)
 
         # Show current commit hash if inside a git repository
@@ -413,7 +413,7 @@ class DiscoverPlugin(tmt.steps.GuestlessPlugin[DiscoverStepDataT, None]):
                     'commit-hash',
                     tmt.utils.git.git_hash(directory=self.test_dir, logger=self._logger),
                     color='green',
-                    level=1,
+                    level=2,
                 )
 
     def prune_tree(
@@ -787,7 +787,7 @@ class Discover(tmt.steps.Step):
         """
 
         if self.should_run_again:
-            self.debug('Run discover again when reexecuting to capture changes in plans')
+            self.debug('Run discover again when reexecuting to capture changes in plans', level=2)
         else:
             super().load()
 

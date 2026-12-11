@@ -152,7 +152,7 @@ def check_git_url(url: str, logger: tmt.log.Logger) -> str:
     """
 
     try:
-        logger.debug(f"Check git url '{url}'.")
+        logger.debug(f"Check git url '{url}'.", level=2)
         subprocess.check_call(
             ["git", "ls-remote", "--heads", url],
             stdout=subprocess.DEVNULL,
@@ -782,6 +782,7 @@ def git_clone(
             'cloned-commit-hash',
             git_hash(directory=destination, logger=logger),
             color='green',
+            level=2,
         )
         return output
 
@@ -809,7 +810,9 @@ def git_clone(
                 timeout=timeout,
             )
         except RunError:
-            logger.debug(f"Shallow clone of '{url}' failed, let's try with the full history.")
+            logger.debug(
+                f"Shallow clone of '{url}' failed, let's try with the full history.", level=2
+            )
 
     # Finish with whatever number attempts requested (deep)
     try:

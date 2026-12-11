@@ -64,15 +64,15 @@ class BootcEngine(PackageManagerEngine):
         """Initialize containerfile directives"""
 
         if self.containerfile_directives:
-            self.debug('Already collecting containerfile directives.')
+            self.debug('Already collecting containerfile directives.', level=3)
             return
 
-        self.debug('Starting collection of directives for new container file.')
+        self.debug('Starting collection of directives for new container file.', level=3)
 
         self.containerfile_directives = self._get_base_containerfile_directives()
 
     def flush_containerfile_directives(self) -> None:
-        self.debug('Closing collection of directives for a container file.')
+        self.debug('Closing collection of directives for a container file.', level=3)
 
         self.containerfile_directives = []
 
@@ -225,7 +225,9 @@ class Bootc(PackageManager[BootcEngine]):
             return None
 
         if not self.engine.containerfile_directives:
-            self.debug("No Containerfile directives to build container image, skipping build.")
+            self.debug(
+                "No Containerfile directives to build container image, skipping build.", level=3
+            )
             return None
 
         image_tag = f"{LOCALHOST_BOOTC_IMAGE_PREFIX}/bootc/{uuid.uuid4()}"
@@ -268,7 +270,7 @@ class Bootc(PackageManager[BootcEngine]):
                     ),
                 )
 
-                self.debug(f"containerfile content: {containerfile}")
+                self.debug(f"containerfile content: {containerfile}", level=3)
                 # Build the container image
                 self.info("package", "building container image with dependencies", color="green")
 
@@ -316,13 +318,16 @@ class Bootc(PackageManager[BootcEngine]):
             if options.check_first:
                 self.debug(
                     'packages already installed, skipping '
-                    + fmf.utils.listed(sorted(str(i) for i in installables))
+                    + fmf.utils.listed(sorted(str(i) for i in installables)),
+                    level=2,
                 )
             return CommandOutput(stdout=None, stderr=None)
 
         if options.check_first and len(to_install) < len(installables):
             skipped = sorted(str(i) for i in installables if i not in to_install)
-            self.debug('packages already installed, skipping ' + fmf.utils.listed(skipped))
+            self.debug(
+                'packages already installed, skipping ' + fmf.utils.listed(skipped), level=2
+            )
 
         no_check_options = dataclasses.replace(options, check_first=False)
         self.engine.install(*to_install, options=no_check_options)

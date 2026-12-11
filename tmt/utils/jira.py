@@ -214,7 +214,7 @@ def link(
             continue
         jira_instance = JiraInstance.from_issue_url(issue_url=link.target, logger=logger)
         if not jira_instance:
-            logger.debug(f"No Jira instance found for issue '{link.target}'.")
+            logger.debug(f"No Jira instance found for issue '{link.target}'.", level=2)
             continue
 
         # Link each provided test, plan or story separately

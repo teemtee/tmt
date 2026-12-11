@@ -749,8 +749,8 @@ level 2: investigation details
     deadlines or executed commands
 
 level 3: full output
-    command outputs, full test output, rendered script, other
-    constructed input, queued/executed tasks
+    command outputs, full test output, rendered script or other
+    constructed input
 
 
 Debug Levels
@@ -761,8 +761,8 @@ incremented with ``-d`` on the command line. Focus on *tmt
 internals* when choosing the right level:
 
 level 1: high-level info
-    the high-level stuff like framework choice, policy application
-    or reboot actions
+    the high-level stuff like framework choice, policy application,
+    reboot actions or task queues
 
 level 2: detailed operations
     more detailed actions such as step load, wake up, guest

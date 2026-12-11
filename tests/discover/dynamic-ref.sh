@@ -13,27 +13,27 @@ rlJournalStart
     steps='discover finish'
 
     rlPhaseStartTest 'Check dynamic ref without "branch" context'
-        rlRun -s "tmt run -r $plan_noctx $steps" 0,2
+        rlRun -s "tmt run -vr $plan_noctx $steps" 0,2
         rlAssertGrep 'ref: main' $rlRun_LOG
     rlPhaseEnd
 
     rlPhaseStartTest 'Check dynamic ref with "branch=fedora"'
-        rlRun -s "tmt -c branch=fedora run -r $plan_noctx $steps" 0,2
+        rlRun -s "tmt -c branch=fedora run -vr $plan_noctx $steps" 0,2
         rlAssertGrep 'ref: fedora' $rlRun_LOG
     rlPhaseEnd
 
     rlPhaseStartTest 'Check dynamic ref with "branch=fedora" defined in a test plan'
-        rlRun -s "tmt run -r $plan_ctx $steps" 0,2
+        rlRun -s "tmt run -vr $plan_ctx $steps" 0,2
         rlAssertGrep 'ref: fedora' $rlRun_LOG
     rlPhaseEnd
 
     rlPhaseStartTest 'Check dynamic ref with context override through --context"'
-        rlRun -s "tmt -c branch=rhel run -r $plan_ctx $steps" 0,2
+        rlRun -s "tmt -c branch=rhel run -vr $plan_ctx $steps" 0,2
         rlAssertGrep 'ref: rhel' $rlRun_LOG
     rlPhaseEnd
 
     rlPhaseStartTest 'Check dynamic ref combined with test plan context parametrization"'
-        rlRun "tmt -c branch=ubuntu run -r $plan_ctx $steps 2>&1 >/dev/null | tee output" 0,2
+        rlRun "tmt -c branch=ubuntu run -vr $plan_ctx $steps 2>&1 >/dev/null | tee output" 0,2
         rlAssertGrep 'ref: ubuntu' 'output'
     rlPhaseEnd
 

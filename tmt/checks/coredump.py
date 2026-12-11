@@ -85,7 +85,7 @@ class CoredumpCheck(Check):
             )
             return
         except tmt.utils.RunError:
-            logger.debug("Unable to configure coredump directly, trying with sudo")
+            logger.debug("Unable to configure coredump directly, trying with sudo", level=3)
 
         # If failed and not root, try with sudo
         if guest.facts.is_superuser is False:
@@ -98,14 +98,16 @@ class CoredumpCheck(Check):
                     ),
                     silent=True,
                 )
-                logger.debug("Configured coredump with sudo")
+                logger.debug("Configured coredump with sudo", level=3)
                 return
             except tmt.utils.RunError:
                 logger.debug(
-                    "Unable to configure coredump even with sudo, continuing with default settings"
+                    "Unable to configure coredump even with sudo,"
+                    " continuing with default settings",
+                    level=3,
                 )
         else:
-            logger.debug("Unable to configure coredump, continuing with default settings")
+            logger.debug("Unable to configure coredump, continuing with default settings", level=3)
 
     def _has_coredumpctl(self, guest: "Guest", logger: tmt.log.Logger) -> bool:
         """Check if coredumpctl command is available."""
@@ -113,7 +115,7 @@ class CoredumpCheck(Check):
             guest.execute(ShellScript("coredumpctl --version"), silent=True)
             return True
         except tmt.utils.RunError:
-            logger.debug("coredumpctl command not found")
+            logger.debug("coredumpctl command not found", level=3)
             return False
 
     def _has_active_socket(self, guest: "Guest", logger: tmt.log.Logger) -> bool:
@@ -139,15 +141,16 @@ class CoredumpCheck(Check):
                         ),
                         silent=True,
                     )
-                    logger.debug("systemd-coredump.socket activated with sudo")
+                    logger.debug("systemd-coredump.socket activated with sudo", level=3)
                     return True
                 except tmt.utils.RunError:
                     logger.debug(
-                        "Unable to access or start systemd-coredump.socket, even with sudo"
+                        "Unable to access or start systemd-coredump.socket, even with sudo",
+                        level=3,
                     )
                     return False
             else:
-                logger.debug("Unable to access or start systemd-coredump.socket")
+                logger.debug("Unable to access or start systemd-coredump.socket", level=3)
                 return False
 
     def _has_required_permissions(self, guest: "Guest", logger: tmt.log.Logger) -> bool:
@@ -162,7 +165,7 @@ class CoredumpCheck(Check):
             # Permission errors shouldn't return 1, while "no dumps found" does.
             # See https://github.com/systemd/systemd/blob/main/src/basic/errno-util.h
             guest.execute(ShellScript("coredumpctl info &>/dev/null || [ $? -eq 1 ]"), silent=True)
-            logger.debug("Has permission to access coredump data")
+            logger.debug("Has permission to access coredump data", level=3)
             return True
         except tmt.utils.RunError:
             # If failed, try with sudo if the user is not already root
@@ -172,13 +175,17 @@ class CoredumpCheck(Check):
                         ShellScript("sudo coredumpctl info &>/dev/null || [ $? -eq 1 ]"),
                         silent=True,
                     )
-                    logger.debug("Access to coredump data requires sudo, which is available")
+                    logger.debug(
+                        "Access to coredump data requires sudo, which is available", level=3
+                    )
                     return True
                 except tmt.utils.RunError:
-                    logger.debug("Cannot access coredump data even with sudo - permission issues")
+                    logger.debug(
+                        "Cannot access coredump data even with sudo - permission issues", level=3
+                    )
                     return False
             else:
-                logger.debug("Cannot access coredump data - permission issues")
+                logger.debug("Cannot access coredump data - permission issues", level=3)
                 return False
 
     def _check_coredump_available(
@@ -230,7 +237,7 @@ class CoredumpCheck(Check):
         max_wait = 60  # Total maximum wait time in seconds
         wait_time = 1  # Start with 1 second, will increase progressively
 
-        logger.debug("Checking if systemd-coredump processes are running")
+        logger.debug("Checking if systemd-coredump processes are running", level=3)
         while total_wait < max_wait:
             try:
                 # Check if any systemd-coredump processes are running
@@ -239,13 +246,14 @@ class CoredumpCheck(Check):
 
                 # If no processes found, we're good to go
                 if not result.stdout:
-                    logger.debug("No systemd-coredump processes found")
+                    logger.debug("No systemd-coredump processes found", level=3)
                     return
 
                 # If processes are still running, wait and try again
                 process_count = len(result.stdout.splitlines())
                 logger.debug(
-                    f"Found {process_count} systemd-coredump processes, waiting {wait_time}s"
+                    f"Found {process_count} systemd-coredump processes, waiting {wait_time}s",
+                    level=3,
                 )
                 sleep(wait_time)
 
@@ -255,10 +263,12 @@ class CoredumpCheck(Check):
 
             except tmt.utils.RunError:
                 # If we can't check, just return
-                logger.debug("Unable to check for systemd-coredump processes")
+                logger.debug("Unable to check for systemd-coredump processes", level=3)
                 return
 
-        logger.debug(f"Timed out after {total_wait}s waiting for systemd-coredump processes")
+        logger.debug(
+            f"Timed out after {total_wait}s waiting for systemd-coredump processes", level=3
+        )
 
     def _get_crashes(
         self,
@@ -289,20 +299,23 @@ class CoredumpCheck(Check):
                         # Combine the date and time fields as the timestamp
                         latest_timestamp = f"{fields[0]} {fields[1]}"
                         logger.debug(
-                            f"Latest coredump before test had timestamp: {latest_timestamp}"
+                            f"Latest coredump before test had timestamp: {latest_timestamp}",
+                            level=3,
                         )
             except tmt.utils.RunError:
-                logger.debug("Unable to read previous dumps file, assuming no prior coredumps")
+                logger.debug(
+                    "Unable to read previous dumps file, assuming no prior coredumps", level=3
+                )
 
             # Get list of coredumps newer than the latest one before the test
             # Use --all to check coredumps from all users, not just current user
             cmd = f"{guest.facts.sudo_prefix} coredumpctl list --all --no-legend --no-pager"
             if latest_timestamp:
                 cmd = f'{cmd} --since="{latest_timestamp}"'
-                logger.debug(f"Checking for coredumps newer than: {latest_timestamp}")
+                logger.debug(f"Checking for coredumps newer than: {latest_timestamp}", level=2)
             else:
                 # If we have no prior timestamp, get all coredumps
-                logger.debug("No prior coredumps found, checking all available coredumps")
+                logger.debug("No prior coredumps found, checking all available coredumps", level=2)
 
             output = guest.execute(ShellScript(cmd), silent=True).stdout
 
@@ -314,7 +327,7 @@ class CoredumpCheck(Check):
             for line in output.splitlines():
                 fields = line.split()
                 if len(fields) < 10:  # Ensure we have enough fields
-                    logger.debug(f"Skipping malformed coredump line: {line}")
+                    logger.debug(f"Skipping malformed coredump line: {line}", level=3)
                     continue
 
                 pid = fields[4]
@@ -329,7 +342,7 @@ class CoredumpCheck(Check):
                 cmd = f"{guest.facts.sudo_prefix} coredumpctl info --all --no-pager {pid}"
                 crash_info = guest.execute(ShellScript(cmd)).stdout
                 if not crash_info:
-                    logger.debug(f"No crash info available for PID {pid}")
+                    logger.debug(f"No crash info available for PID {pid}", level=3)
                     continue
 
                 # Skip if this crash matches any ignore pattern
@@ -340,10 +353,11 @@ class CoredumpCheck(Check):
                     )
                     if matching_pattern:
                         logger.info(
-                            f"Ignoring crash in PID {pid} ({exe}) due to pattern match: '{matching_pattern.pattern}'"  # noqa: E501
+                            f"Ignoring crash in PID {pid} ({exe}) due to pattern match: '{matching_pattern.pattern}'",  # noqa: E501
+                            level=2,
                         )
                         # Log full crash info at debug level
-                        logger.debug(f"Full ignored crash info: {crash_info}")
+                        logger.debug(f"Full ignored crash info: {crash_info}", level=2)
                         continue
 
                 # Save the crash info (with --all to ensure we can access it)
@@ -353,7 +367,7 @@ class CoredumpCheck(Check):
                         f"sh -c {guest.facts.sudo_prefix} coredumpctl info --all --no-pager {pid} > {info_filepath!s}"  # noqa: E501
                     )
                 )
-                logger.debug(f"Saved crash info to {info_filepath}")
+                logger.debug(f"Saved crash info to {info_filepath}", level=2)
 
                 # Try to save the coredump if available
                 if corefile not in ("none", "missing"):
@@ -365,11 +379,13 @@ class CoredumpCheck(Check):
                                 f"{guest.facts.sudo_prefix} coredumpctl dump --all --no-pager -o {dump_path!s} {pid}"  # noqa: E501
                             )
                         )
-                        logger.debug(f"Saved coredump to {dump_path}")
+                        logger.debug(f"Saved coredump to {dump_path}", level=2)
                     except tmt.utils.RunError as exc:
-                        logger.debug(f"Failed to save coredump for PID {pid}: {exc}")
+                        logger.debug(f"Failed to save coredump for PID {pid}: {exc}", level=3)
                 else:
-                    logger.debug(f"Skipping dump for PID {pid}, corefile status: {corefile}")
+                    logger.debug(
+                        f"Skipping dump for PID {pid}, corefile status: {corefile}", level=3
+                    )
 
                 # This is a new, non-ignored crash
                 crashes.append(crash_info)
@@ -377,7 +393,7 @@ class CoredumpCheck(Check):
             return crashes
 
         except tmt.utils.RunError as exc:
-            logger.debug(f"Failed to check for crashes: {exc}")
+            logger.debug(f"Failed to check for crashes: {exc}", level=3)
             return []
 
     def _check_coredump(
@@ -412,7 +428,7 @@ class CoredumpCheck(Check):
                         rel_path = path.relative_to(invocation.phase.step_workdir)
                         log_files.append(rel_path)
         except tmt.utils.RunError:
-            logger.debug("Failed to list coredump files")
+            logger.debug("Failed to list coredump files", level=3)
 
         log_files.append(save_failures(invocation, invocation.check_files_path, crashes))
 

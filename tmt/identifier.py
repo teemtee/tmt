@@ -57,7 +57,7 @@ def add_uuid_if_not_defined(node: fmf.Tree, dry: bool, logger: Logger) -> Option
 
     # Already defined
     if is_key_origin(node, ID_KEY):
-        logger.debug(f"Id '{node.data[ID_KEY]}' already defined for '{node.name}'.")
+        logger.debug(f"Id '{node.data[ID_KEY]}' already defined for '{node.name}'.", level=2)
         return None
 
     # Generate a new one
@@ -71,7 +71,7 @@ def add_uuid_if_not_defined(node: fmf.Tree, dry: bool, logger: Logger) -> Option
         # the waiver seems pointless to it...
         with node as data:  # type: ignore[reportUnknownVariableType,unused-ignore]
             cast(dict[str, Any], data)[ID_KEY] = gen_uuid
-            logger.debug(f"Generating UUID '{gen_uuid}' for '{node.name}'.")
+            logger.debug(f"Generating UUID '{gen_uuid}' for '{node.name}'.", level=2)
     return gen_uuid
 
 

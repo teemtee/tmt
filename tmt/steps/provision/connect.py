@@ -217,10 +217,10 @@ class GuestConnect(tmt.guest.GuestSsh):
         Start the guest
         """
 
-        self.debug(f"Doing nothing to start guest '{self.primary_address}'.")
+        self.debug(f"Doing nothing to start guest '{self.primary_address}'.", level=2)
 
-        self.info('primary address', self.primary_address, color='green', level=1)
-        self.info('topology address', self.topology_address, color='green', level=1)
+        self.info('primary address', self.primary_address, color='green', level=2)
+        self.info('topology address', self.topology_address, color='green', level=2)
 
         self.assert_reachable()
 
@@ -328,10 +328,10 @@ class ProvisionConnect(tmt.steps.provision.ProvisionPlugin[ProvisionConnectData]
         data.show(verbose=self.verbosity_level, logger=self._logger)
 
         if data.password:
-            self.debug('Using password authentication.')
+            self.debug('Using password authentication.', level=2)
 
         else:
-            self.debug('Using private key authentication.')
+            self.debug('Using private key authentication.', level=2)
 
         if data.hardware and data.hardware.constraint:
             self.warn("The 'connect' provision plugin does not support hardware requirements.")

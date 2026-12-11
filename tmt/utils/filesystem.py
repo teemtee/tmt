@@ -37,7 +37,7 @@ def _copy_tree_cp(
         with :py:class:`RunError`.
     """
 
-    logger.debug(f"Copy tree '{src}' => '{dst}' using 'cp --reflink=auto' strategy.")
+    logger.debug(f"Copy tree '{src}' => '{dst}' using 'cp --reflink=auto' strategy.", level=3)
 
     try:
         # The '/./' at the end of the source path tells cp to copy the
@@ -74,7 +74,7 @@ def _copy_tree_shutil(
         operations raise an exception.
     """
 
-    logger.debug(f"Copy tree '{src}' => '{dst}' using 'shutil.copytree' strategy.")
+    logger.debug(f"Copy tree '{src}' => '{dst}' using 'shutil.copytree' strategy.", level=3)
 
     shutil.copytree(
         src,
@@ -125,7 +125,7 @@ def copy_tree(
         ``src`` does not exist or is not a directory.
     """
 
-    logger.debug(f"Copy tree '{src}' => '{dst}'")
+    logger.debug(f"Copy tree '{src}' => '{dst}'", level=3)
 
     if not src.is_dir():
         # Add an explicit check for src, as strategies might give less

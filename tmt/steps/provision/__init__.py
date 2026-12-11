@@ -292,6 +292,9 @@ class ProvisionQueue(tmt.queue.Queue[ProvisionTask]):
     Queue class for running provisioning tasks
     """
 
+    # Task headers help to visually separate individual phases
+    show_task_headers = True
+
     def enqueue(self, *, phases: list[ProvisionPlugin[ProvisionStepData]], logger: Logger) -> None:
         self.enqueue_task(ProvisionTask(phases, logger))
 
@@ -456,7 +459,7 @@ class Provision(tmt.steps.Step):
 
             self.plan.my_run.write_state(self.step_workdir / 'guests', raw_guest_data)
         except tmt.utils.FileError:
-            self.debug('Failed to save provisioned guests.')
+            self.warn('Failed to save provisioned guests.')
 
     def wake(self) -> None:
         """
@@ -695,9 +698,6 @@ class Provision(tmt.steps.Step):
         # TODO simplify as part of the data pulling/pushing cleanup
         # https://github.com/teemtee/tmt/issues/4067
         self.plan.push_workdir(self)
-
-        # To separate "provision" from the follow-up logging visually
-        self.info('')
 
         # Give a summary, update status and save
         self.summary()

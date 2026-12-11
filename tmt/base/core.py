@@ -322,7 +322,7 @@ class FmfId(
             )
 
             if self.ref != dynamic_ref:
-                plan.debug(f"Update 'ref' to '{dynamic_ref}'.")
+                plan.debug(f"Update 'ref' to '{dynamic_ref}'.", level=2)
 
                 self.ref = dynamic_ref
 
@@ -2364,7 +2364,7 @@ class Tree(tmt.utils.Common):
                     continue
             except Exception as exc:
                 # Handle broken link as not matching
-                self.debug(f'Invalid link ignored, exception was {exc}')
+                self.debug(f'Invalid link ignored, exception was {exc}', level=2)
                 continue
 
             # Exclude
@@ -2639,6 +2639,7 @@ class Tree(tmt.utils.Common):
                 if resolve_enabled_only and not plan.enabled:
                     plan.debug(
                         f"Plan '{plan.name}' is not enabled, skipping imports resolution.",
+                        level=2,
                     )
                     continue
                 try:
@@ -3273,7 +3274,7 @@ def resolve_dynamic_ref(
         raise tmt.utils.FileError(
             f"Dynamic 'ref' definition file '{ref_filepath}' does not exist."
         )
-    logger.debug(f"Dynamic 'ref' definition file '{ref_filepath}' detected.")
+    logger.debug(f"Dynamic 'ref' definition file '{ref_filepath}' detected.", level=2)
 
     # Read it, process it and get the value of the attribute 'ref'
     try:
@@ -3300,5 +3301,5 @@ def resolve_dynamic_ref(
         skip_validation=True,
     )
     ref = reference_tree.get("ref")
-    logger.debug(f"Dynamic 'ref' resolved as '{ref}'.")
+    logger.debug(f"Dynamic 'ref' resolved as '{ref}'.", level=2)
     return ref

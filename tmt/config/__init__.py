@@ -95,7 +95,7 @@ class Config:
         try:
             return fmf.Tree(self.path)
         except fmf.utils.RootError:
-            self.logger.debug(f"Config tree not found in '{self.path}'.")
+            self.logger.debug(f"Config tree not found in '{self.path}'.", level=2)
 
             return None
 
@@ -108,7 +108,7 @@ class Config:
         subtree = cast(Optional[fmf.Tree], self.fmf_tree.find(path))
 
         if not subtree:
-            self.logger.debug(f"Config path '{path}' not found in '{self.path}'.")
+            self.logger.debug(f"Config path '{path}' not found in '{self.path}'.", level=2)
 
             return None
 

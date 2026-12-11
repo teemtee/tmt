@@ -63,6 +63,13 @@ rlJournalStart
 
         rlRun -s "tmt run -i $run --scratch     provision -h "$PROVISION_HOW" $provision_options plan -n /plans/features/core"
 
+        rlAssertNotGrep "arch: $arch" $rlRun_LOG
+        rlAssertNotGrep "distro: $distro" $rlRun_LOG
+        rlAssertNotGrep "multihost name: " $rlRun_LOG
+
+        rlRun -s "tmt run -i $run --scratch -v  provision -h "$PROVISION_HOW" $provision_options plan -n /plans/features/core"
+
+        rlAssertNotGrep "multihost name: " $rlRun_LOG
         rlAssertGrep "arch: $arch" $rlRun_LOG
         rlAssertGrep "distro: $distro" $rlRun_LOG
         rlAssertNotGrep "kernel: $kernel" $rlRun_LOG
@@ -72,6 +79,7 @@ rlJournalStart
 
         rlRun -s "tmt run -i $run --scratch -vv provision -h "$PROVISION_HOW" $provision_options plan -n /plans/features/core"
 
+        rlAssertGrep "multihost name: " $rlRun_LOG
         rlAssertGrep "arch: $arch" $rlRun_LOG
         rlAssertGrep "distro: $distro" $rlRun_LOG
         rlAssertGrep "kernel: $kernel" $rlRun_LOG

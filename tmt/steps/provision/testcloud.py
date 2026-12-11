@@ -947,20 +947,20 @@ class GuestTestcloud(tmt.GuestSsh):
 
         # Use existing key
         if self.key:
-            self.debug("Extract public key from the provided private one.")
+            self.debug("Extract public key from the provided private one.", level=2)
             command = Command("ssh-keygen", "-f", self.key[0], "-y")
             public_key = self._run_guest_command(command, silent=True).stdout
             assert public_key is not None
         # Generate new ssh key pair
         else:
-            self.debug('Generating an ssh key.')
+            self.debug('Generating an ssh key.', level=2)
             key_name = f"id_{key_type if key_type is not None else 'rsa'}"
             self.key = [self.guest_workdir / key_name]
             command = Command("ssh-keygen", "-f", self.key[0], "-N", "")
             if key_type is not None:
                 command += Command("-t", key_type)
             self._run_guest_command(command, silent=True)
-            self.info('key', self.key[0], color='green', level=1)
+            self.info('key', self.key[0], color='green', level=2)
             public_key = (self.guest_workdir / f'{key_name}.pub').read_text()
 
         return public_key
@@ -979,7 +979,7 @@ class GuestTestcloud(tmt.GuestSsh):
         self.config.CACHE_IMAGES = self.use_image_cache
         self.config.TRUST_DEADLINE = int(self.image_cache_age.to('day').magnitude)
 
-        self.debug(f"testcloud version: {testcloud.__version__}")
+        self.debug(f"testcloud version: {testcloud.__version__}", level=2)
 
         # Make sure download progress is disabled unless in debug mode,
         # so it does not spoil our logging
@@ -1164,7 +1164,7 @@ class GuestTestcloud(tmt.GuestSsh):
         # mapping value and try to guess the URL
         if not re.match(r'^(?:https?|file)://.*', self.image_url):
             self.image_url = self._guess_image_url(self.image_url)
-            self.debug(f"Guessed image url: '{self.image_url}'", level=3)
+            self.debug(f"Guessed image url: '{self.image_url}'", level=2)
 
         assert testcloud is not None  # Narrow type
 
@@ -1212,7 +1212,7 @@ class GuestTestcloud(tmt.GuestSsh):
                 )
             except tmt.utils.RunError as error:
                 if image_path.exists():
-                    self.debug(f"Removing corrupt image '{image_path}'.")
+                    self.debug(f"Removing corrupt image '{image_path}'.", level=2)
                     image_path.unlink()
                 raise ProvisionError(
                     f"Image '{image_path}' is not a valid qcow2 image."
@@ -1253,7 +1253,7 @@ class GuestTestcloud(tmt.GuestSsh):
         self._combine_hw_disk_size()
 
         if self.hardware:
-            self.info('effective hardware', self.hardware.to_spec(), color='green', level=1)
+            self.info('effective hardware', self.hardware.to_spec(), color='green', level=2)
 
             for line in self.hardware.format_variants():
                 self._logger.debug('effective hardware', line, level=3)
@@ -1267,16 +1267,20 @@ class GuestTestcloud(tmt.GuestSsh):
             'memory',
             f'{int(tmt.hardware.UNITS(f"{self._domain.memory_size} kB").to("MB").magnitude)} MB',
             color='green',
+            level=2,
         )
         self.info(
             'disk',
             f'{tmt.hardware.UNITS(f"{self._domain.storage_devices[0].size} GB").to("GB")}',
             color='green',
+            level=2,
         )
 
         for i, device in enumerate(self._domain.storage_devices):
             self.debug(
-                f'domain disk #{i} size', f'{tmt.hardware.UNITS(f"{device.size} GB").to("GB")}'
+                f'domain disk #{i} size',
+                f'{tmt.hardware.UNITS(f"{device.size} GB").to("GB")}',
+                level=3,
             )
 
         # Is this a CoreOS?
@@ -1316,7 +1320,7 @@ class GuestTestcloud(tmt.GuestSsh):
             workarounds=self._workarounds,
         )
 
-        self.info('name', self.instance_name, color='green', level=1)
+        self.info('name', self.instance_name, color='green', level=2)
 
         # Decide if we want to multiply timeouts when emulating an architecture
         time_coeff = NON_KVM_TIMEOUT_COEF if not self.is_kvm else 1
@@ -1349,9 +1353,9 @@ class GuestTestcloud(tmt.GuestSsh):
             raise ProvisionError("Failed to boot testcloud instance.") from error
         self.primary_address = self.topology_address = self._instance.get_ip()
         self.port = int(self._instance.get_instance_port())
-        self.info('primary address', self.primary_address, color='green', level=1)
-        self.info('topology address', self.topology_address, color='green', level=1)
-        self.info('port', self.port, color='green', level=1)
+        self.info('primary address', self.primary_address, color='green', level=2)
+        self.info('topology address', self.topology_address, color='green', level=2)
+        self.info('port', self.port, color='green', level=2)
         self._instance.create_ip_file(self.primary_address)
 
         # Wait a bit until the box is up
@@ -1368,14 +1372,14 @@ class GuestTestcloud(tmt.GuestSsh):
 
         # Stop only if the instance successfully booted
         if self._instance and self.primary_address:
-            self.debug(f"Stopping testcloud instance '{self.instance_name}'.")
+            self.debug(f"Stopping testcloud instance '{self.instance_name}'.", level=2)
             assert testcloud is not None
             try:
                 self._instance.stop()
             except testcloud.exceptions.TestcloudInstanceError as error:
                 raise tmt.utils.ProvisionError("Failed to stop testcloud instance.") from error
 
-            self.info('guest', 'stopped', color='green')
+            self.info('guest', 'stopped', color='green', level=1)
 
     def remove(self) -> None:
         """
@@ -1383,13 +1387,13 @@ class GuestTestcloud(tmt.GuestSsh):
         """
 
         if self._instance:
-            self.debug(f"Removing testcloud instance '{self.instance_name}'.")
+            self.debug(f"Removing testcloud instance '{self.instance_name}'.", level=2)
             try:
                 self._instance.remove(autostop=True)
             except FileNotFoundError as error:
                 raise tmt.utils.ProvisionError("Failed to remove testcloud instance.") from error
 
-            self.info('guest', 'removed', color='green')
+            self.info('guest', 'removed', color='green', level=1)
 
     def reboot(
         self,
