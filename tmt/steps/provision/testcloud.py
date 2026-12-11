@@ -1619,6 +1619,7 @@ class ProvisionTestcloud(tmt.steps.provision.ProvisionPlugin[ProvisionTestcloudD
         self.info("Locally available images")
         for filename in sorted(store_dir.glob('*.qcow2')):
             self.info(filename.name, shift=1, color='yellow')
+            # Keep stdout limited to image paths so scripts can parse the output
             self.print(f"{store_dir / filename}")
 
     @classmethod

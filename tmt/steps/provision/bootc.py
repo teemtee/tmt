@@ -384,6 +384,7 @@ class ProvisionBootc(tmt.steps.provision.ProvisionPlugin[BootcData]):
         Provision the bootc instance
         """
 
+        logger = logger or self._logger
         super().go(logger=logger)
 
         self._check_if_podman_is_rootless()
@@ -440,8 +441,8 @@ class ProvisionBootc(tmt.steps.provision.ProvisionPlugin[BootcData]):
         data.image = f"file://{renamed_image}"
 
         if data.build_disk_image_only:
-            self.info("The disk image is converted and saved")
-            self.print(tmt.log.indent(data.image, level=2))
+            logger.info("The disk image is converted and saved")
+            logger.info(data.image)
             return
 
         data.containerimage = containerimage
