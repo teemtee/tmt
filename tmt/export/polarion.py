@@ -3,8 +3,6 @@ import re
 import traceback
 from typing import Any, Optional
 
-import fmf.utils
-
 import tmt.base.core
 import tmt.container
 import tmt.export
@@ -22,11 +20,8 @@ POLARION_TRACKER_ID = 117  # ID of polarion in RH's bugzilla
 RE_POLARION_URL = r'.*/polarion/#/project/.*/workitem\?id=(.*)'
 LEGACY_POLARION_PROJECTS = {'RedHatEnterpriseLinux7'}
 
-# TODO: why this exists?
-log = fmf.utils.Logging('tmt').logger
 
-
-def import_polarion() -> None:
+def import_polarion(logger: tmt.log.Logger) -> None:
     """
     Import polarion python api - pylero
     """
@@ -41,7 +36,7 @@ def import_polarion() -> None:
         from pylero.work_item import TestCase as PolarionTestCase
         from pylero.work_item import _WorkItem as PolarionWorkItem
     except PolarionException as exc:
-        log.debug(traceback.format_exc())
+        logger.debug(traceback.format_exc())
         raise ConvertError("Failed to login with pylero") from exc
 
 
@@ -134,7 +129,7 @@ def get_polarion_case(
     Get Polarion case through couple different methods
     """
 
-    import_polarion()
+    import_polarion(logger)
 
     assert PolarionTestCase
     assert PolarionException
@@ -190,7 +185,7 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
 
     import tmt.export.nitrate
 
-    import_polarion()
+    import_polarion(test._logger)
 
     # Check git is already correct
     valid, error_msg = tmt.utils.git.validate_git_status(test)
@@ -349,7 +344,7 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
                 polarion_case.add_assignee(login_name)
             test.print(style('default tester: ', fg='green') + login_name)
         except PolarionException as err:
-            log.debug(err)
+            test.debug(str(err))
 
     # Status
     if not exporter_data.dry:
@@ -381,7 +376,7 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
     if test.link:
         for link in test.link.get('verifies'):
             if isinstance(link.target, tmt.base.core.FmfId):
-                log.debug(f"Will not look for bugzila URL in fmf id '{link.target}'.")
+                test.debug(f"Will not look for bugzila URL in fmf id '{link.target}'.")
                 continue
 
             try:
@@ -389,14 +384,14 @@ def export_to_polarion(test: tmt.base.core.Test, exporter_data: 'PolarionExporte
                 if bug_ids_search:
                     bug_ids.append(int(bug_ids_search.group(1)))
                 else:
-                    log.debug("Failed to find bug ID in the 'verifies' link.")
+                    test.debug("Failed to find bug ID in the 'verifies' link.")
                 polarion_url_search = re.search(RE_POLARION_URL, link.target)
                 if polarion_url_search:
                     requirements.append(polarion_url_search.group(1))
                 else:
-                    log.debug("Failed to find Polarion URL in the 'verifies' link.")
+                    test.debug("Failed to find Polarion URL in the 'verifies' link.")
             except Exception as err:
-                log.debug(err)
+                test.debug(str(err))
 
     # Add bugs to the Polarion case
     if not exporter_data.dry:

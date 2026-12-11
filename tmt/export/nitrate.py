@@ -53,9 +53,6 @@ HeadingsType = list[list[Union[int, str]]]
 SectionsHeadingsType = dict[re.Pattern[str], HeadingsType]
 SectionsMappingType = dict[re.Pattern[str], str]
 
-# TODO: why this exists?
-log = fmf.utils.Logging('tmt').logger
-
 # Pattern to match any heading from h1 to h4
 HEADING_PATTERN = re.compile(r'^<h[1-4]>.+?</h[1-4]>$', re.MULTILINE)
 
@@ -295,7 +292,7 @@ def enabled_for_environment(test: 'tmt.base.core.Test', tcms_notes: str) -> bool
         test_node.adjust(context, case_sensitive=False)
         return tmt.Test(node=test_node, logger=test._logger).enabled
     except BaseException as exception:
-        log.debug(f"Failed to process adjust: {exception}")
+        test.debug(f"Failed to process adjust: {exception}")
         return True
 
 
@@ -544,7 +541,7 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
                 if not exporter_data.dry:
                     nitrate_case.components.add(nitrate_component)
             except nitrate.xmlrpc_driver.NitrateError as error:
-                log.debug(error)
+                test.debug(str(error))
                 test.print(style(f"Failed to add component '{component}'.", fg='red'))
             if general:
                 try:
@@ -556,7 +553,7 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
                     if exporter_data.link_runs:
                         add_to_nitrate_runs(nitrate_case, general_plan, test, exporter_data.dry)
                 except nitrate.NitrateError as error:
-                    log.debug(error)
+                    test.debug(str(error))
                     test.print(
                         style(f"Failed to find general test plan for '{component}'.", fg='red')
                     )
@@ -591,7 +588,7 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
                 nitrate_case.tester = nitrate_user
             test.print(style('default tester: ', fg='green') + email_address)
         except nitrate.NitrateError as error:
-            log.debug(error)
+            test.debug(str(error))
             raise ConvertError("Nitrate issue encountered.") from error
 
     # Duration
@@ -688,18 +685,18 @@ def export_to_nitrate(test: 'tmt.Test', exporter_data: 'NitrateExporterData') ->
     if test.link:
         for link in test.link.get('verifies'):
             if isinstance(link.target, tmt.base.core.FmfId):
-                log.debug(f"Will not look for bugzila URL in fmf id '{link.target}'.")
+                test.debug(f"Will not look for bugzila URL in fmf id '{link.target}'.")
                 continue
 
             try:
                 bug_id_search = re.search(tmt.export.RE_BUGZILLA_URL, link.target)
                 if not bug_id_search:
-                    log.debug(f"Did not find bugzila URL in '{link.target}'.")
+                    test.debug(f"Did not find bugzila URL in '{link.target}'.")
                     continue
                 bug_id = int(bug_id_search.group(1))
                 verifies_bug_ids.append(bug_id)
             except Exception as err:
-                log.debug(err)
+                test.debug(str(err))
 
     # Add bugs to the Nitrate case
     if verifies_bug_ids:

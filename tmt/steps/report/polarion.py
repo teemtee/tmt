@@ -303,6 +303,7 @@ class ReportPolarion(tmt.steps.report.ReportPlugin[ReportPolarionData]):
         Go through executed tests and report into Polarion
         """
 
+        logger = logger or self._logger
         super().go(logger=logger)
 
         if self.is_dry_run:
@@ -310,7 +311,7 @@ class ReportPolarion(tmt.steps.report.ReportPlugin[ReportPolarionData]):
 
         from tmt.export.polarion import find_polarion_case_ids, import_polarion
 
-        import_polarion()
+        import_polarion(logger)
         from tmt.export.polarion import PolarionWorkItem
 
         title = self.data.title

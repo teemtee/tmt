@@ -24,8 +24,6 @@ from typing import (
     cast,
 )
 
-import fmf.utils
-
 import tmt.container
 import tmt.log
 import tmt.options
@@ -46,10 +44,6 @@ bugzilla: Optional[types.ModuleType] = None
 
 # Until Bugzilla gets its own annotations and recognizable imports...
 BugzillaInstance = Any
-
-
-# TODO: why this exists?
-log = fmf.utils.Logging('tmt').logger
 
 
 # For linking bugs
@@ -427,7 +421,7 @@ class MarkdownFileSection:
     cleanup: list[str] = simple_field(default_factory=list)
 
 
-def get_bz_instance() -> BugzillaInstance:
+def get_bz_instance(logger: tmt.log.Logger) -> BugzillaInstance:
     """
     Import the bugzilla module and return BZ instance
     """
@@ -442,7 +436,7 @@ def get_bz_instance() -> BugzillaInstance:
     try:
         bz_instance: BugzillaInstance = bugzilla.Bugzilla(url=BUGZILLA_XMLRPC_URL)
     except Exception as exc:
-        log.debug(traceback.format_exc())
+        logger.debug(traceback.format_exc())
         raise tmt.utils.ConvertError("Couldn't initialize the Bugzilla client.") from exc
 
     if not bz_instance.logged_in:
@@ -460,7 +454,7 @@ def bz_set_coverage(
     Set coverage in Bugzilla
     """
 
-    bz_instance = get_bz_instance()
+    bz_instance = get_bz_instance(logger)
 
     overall_pass = True
     no_email = 1  # Do not send emails about the change
@@ -485,7 +479,7 @@ def bz_set_coverage(
                 # TODO: Fix missing overall_result = False, breaks tests
                 # if bug used for testing is not changed
                 # BZ#1925518 can't have qe_test_coverage flag
-                log.debug(f"Update flag failed: {err}")
+                logger.debug(f"Update flag failed: {err}")
                 logger.print(f"Failed to set qe_test_coverage+ flag for BZ#{bug_id}", color='red')
         # Process external tracker - should succeed
         current = {
@@ -506,7 +500,7 @@ def bz_set_coverage(
             try:
                 bz_instance._proxy.ExternalBugs.add_external_bug(query)
             except Exception as err:
-                log.debug(f"Link case failed: {err}")
+                logger.debug(f"Link case failed: {err}")
                 logger.print(f"Failed to link to BZ#{bug_id}", color='red')
                 overall_pass = False
     if not overall_pass:
