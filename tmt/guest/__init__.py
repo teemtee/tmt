@@ -1396,7 +1396,9 @@ GuestDataT = TypeVar('GuestDataT', bound='GuestData')
 
 @container
 class GuestData(
-    SpecBasedContainer[tmt.steps._RawStepData, tmt.steps._RawStepData], SerializableContainer
+    SpecBasedContainer[tmt.steps._RawStepData, tmt.steps._RawStepData],
+    SerializableContainer,
+    tmt.steps._IsStepDataTrait,
 ):
     """
     Keys necessary to describe, create, save and restore a guest.
@@ -2323,8 +2325,8 @@ class Guest(
         Get host variables for Ansible inventory.
         """
         return {
-            'ansible_host': self.primary_address,
             **(self.ansible.vars if self.ansible else {}),
+            'tmt_env': self._prepare_command_environment().to_environ(),
         }
 
     @functools.cached_property
@@ -2364,7 +2366,7 @@ class Guest(
                 self.info(key_formatted, value_formatted, color='green')
 
             elif key in GUEST_FACTS_VERBOSE_FIELDS:
-                self.verbose(key_formatted, value_formatted, color='green')
+                self.info(key_formatted, value_formatted, color='green', level=1)
 
     def _ansible_verbosity(self) -> list[str]:
         """
@@ -2403,7 +2405,7 @@ class Guest(
             matched = re.search(rf'^.*\s:\s.*{key}=(\d+).*$', output, re.MULTILINE)
             if matched and int(matched.group(1)) > 0:
                 tasks = fmf.utils.listed(matched.group(1), 'task')
-                self.verbose(key, tasks, color='green')
+                self.info(key, tasks, color='green', level=1)
 
     def _sanitize_ansible_playbook_path(
         self, playbook: AnsibleApplicable, playbook_root: Optional[Path]
@@ -3961,6 +3963,7 @@ class GuestSsh(Guest, CommandCollector):
         """
         return {
             **super().ansible_host_vars,
+            'ansible_host': self.primary_address,
             'ansible_connection': 'ssh',
             'ansible_user': self.user,
             'ansible_port': self.port,

@@ -2,17 +2,33 @@
 Handle Plugins
 """
 
+import functools
 import importlib
 import os
 import pkgutil
+import re
 import sys
+import textwrap
 from collections.abc import Iterator
 from importlib.metadata import entry_points
 from types import ModuleType
-from typing import Any, Callable, Concatenate, Generic, Optional, ParamSpec, TypeVar, cast
+from typing import (
+    Any,
+    Callable,
+    Concatenate,
+    Generic,
+    Optional,
+    ParamSpec,
+    TypeVar,
+    Union,
+    cast,
+    overload,
+)
 
 import tmt
+import tmt.log
 import tmt.utils
+import tmt.utils.rest
 from tmt.log import Logger
 from tmt.utils import GeneralError, Path
 
@@ -522,3 +538,181 @@ class ModuleImporter(Generic[ModuleT]):
 
         assert self._module  # narrow type
         return self._module
+
+
+# TODO: way too close to "plugin" concept - starting by making it
+# separated from steps and reusable by other plugins that can be
+# selected by ``--how``. Once cleared, we can get rid of it & maybe
+# merge it into plugin classes as a trait/base class.
+
+
+class Method(Generic[RegisterableT]):
+    """
+    Offers a selectable "method" of functionality - usually via ``how`` key/option.
+    """
+
+    name: str
+    plugin_class: RegisterableT
+
+    doc: str
+    summary: str
+    description: str
+
+    def __init__(
+        self,
+        name: str,
+        plugin_class: RegisterableT,
+        doc: Optional[str] = None,
+        installation_hint: Optional[str] = None,
+    ) -> None:
+        """
+        :param name: name of the method, the value one can pass to the
+            ``how`` key/option.
+        :param plugin_class: the actual plugin class implementing the
+            method.
+        :param doc: if set, this is the method documentation to display.
+            Otherwise, ``plugin_class`` docstring is used.
+        :param installation_hint: if set, it would be included in the
+            documentation to help user with the possibly missing
+            requirements.
+        :raises GeneralError: when the documentation is missing: ``doc``
+            is unset and ``plugins_class`` lacks docstring.
+        """
+
+        doc = textwrap.dedent(doc or plugin_class.__doc__ or '').strip()
+
+        if not doc:
+            if plugin_class:
+                raise tmt.utils.GeneralError(
+                    f"Plugin class '{plugin_class}' provides no docstring."
+                )
+
+            raise tmt.utils.GeneralError(f"Plugin method '{name}' provides no docstring.")
+
+        if installation_hint is not None:
+            doc = (
+                doc
+                + '\n\n.. note::\n\n'
+                + textwrap.indent(textwrap.dedent(installation_hint), '   ')
+            )
+
+        self.name = name
+        self.plugin_class = plugin_class
+        self.doc = (
+            tmt.utils.rest.render_rst(doc, tmt.log.Logger.get_bootstrap_logger())
+            if tmt.utils.rest.REST_RENDERING_ALLOWED
+            else doc
+        )
+
+        # Parse summary and description from provided doc string
+        lines = self.doc.splitlines()
+
+        self.summary = lines[0].strip()
+        self.description = '\n'.join(lines[1:]).strip()
+
+    def __repr__(self) -> str:
+        return f'<{self.name} from {self.plugin_class.__module__}>'
+
+    @functools.cached_property
+    def describe(self) -> str:
+        """
+        Format name and summary for a nice method overview.
+        """
+
+        return f'{self.name} '.ljust(22, '.') + f' {self.summary}'
+
+    @functools.cached_property
+    def usage(self) -> str:
+        """
+        Prepare a detailed usage from summary and description.
+        """
+
+        if self.description:
+            usage: str = self.summary + '\n\n' + self.description
+
+        else:
+            usage = self.summary
+
+        # Disable wrapping for all paragraphs
+        return re.sub('\n\n', '\n\n\b\n', usage)
+
+
+MethodT = TypeVar('MethodT', bound=Method[Any])
+
+
+@overload
+def provides_method(
+    name: str,
+    registration_callback: Callable[[str, RegisterableT, MethodT], None],
+    method_class: type[MethodT],
+    doc: Optional[str] = None,
+    installation_hint: Optional[str] = None,
+) -> Callable[[RegisterableT], RegisterableT]:
+    pass
+
+
+@overload
+def provides_method(
+    name: str,
+    registration_callback: Callable[[str, RegisterableT, Method[RegisterableT]], None],
+    method_class: None = None,
+    doc: Optional[str] = None,
+    installation_hint: Optional[str] = None,
+) -> Callable[[RegisterableT], RegisterableT]:
+    pass
+
+
+def provides_method(
+    name: str,
+    registration_callback: Union[
+        Callable[[str, RegisterableT, Method[RegisterableT]], None],
+        Callable[[str, RegisterableT, MethodT], None],
+    ],
+    method_class: Optional[type[MethodT]] = None,
+    doc: Optional[str] = None,
+    installation_hint: Optional[str] = None,
+) -> Callable[[RegisterableT], RegisterableT]:
+    """
+    A plugin class decorator to register plugin's method.
+
+    In the following example, developer marks ``SomePlugin`` as providing
+    two methods, ``foo`` and ``bar``, with ``bar`` being accompanied
+    by a installation-time hint:
+
+    .. code-block:: python
+
+       @provides_method('foo')
+       @provides_method('bar', installation_hint='baz')
+       class SomePlugin(tmt.plugins.some.BasePlugin):
+         ...
+
+    :param name: name of the method, the value one can pass to the
+        ``how`` key/option.
+    :param registration_callback: invoked to perform the actual
+        registration. Since the decorator is not aware of plugin
+        registries or any other custom steps needed, this callback
+        is responsible for registering the method. It is invoked with
+        three arguments: method name, decorated class, and the method.
+    :param doc: if set, this is the method documentation to display.
+        Otherwise, ``plugin_class`` docstring is used.
+    :param installation_hint: if set, it would be included in the
+        documentation to help user with the possibly missing
+        requirements.
+    """
+
+    def provides_method(cls: RegisterableT) -> RegisterableT:
+        if method_class is not None:
+            method: Method[Any] = method_class(
+                name, cls, doc=doc, installation_hint=installation_hint
+            )
+
+        else:
+            method = Method(name, cls, doc=doc, installation_hint=installation_hint)
+
+        cast(Callable[[str, RegisterableT, Method[RegisterableT]], None], registration_callback)(
+            name, cls, method
+        )
+
+        return cls
+
+    return provides_method

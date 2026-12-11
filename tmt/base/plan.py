@@ -1073,7 +1073,9 @@ class Plan(
 
         return cast(list[dict[str, Any]], _phases)
 
-    def _lint_step_methods(self, step: str, plugin_class: tmt.steps.PluginClass) -> LinterReturn:  # pyright: ignore[reportUnknownVariableType, reportUnknownParameterType]
+    def _lint_step_methods(
+        self, step: str, plugin_class: type[tmt.steps.BasePlugin[Any, Any]]
+    ) -> LinterReturn:  # pyright: ignore[reportUnknownVariableType, reportUnknownParameterType]
         """
         P003: execute step methods must be known
         """
@@ -1325,7 +1327,7 @@ class Plan(
         self.info('')
         self.info(self.name, color='red')
         if self.summary:
-            self.verbose('summary', self.summary, color='green')
+            self.info('summary', self.summary, color='green', level=1)
 
     def go(self) -> None:
         """
@@ -1756,7 +1758,7 @@ class Plan(
 
         logger = self._logger.descend(extra_shift=1)
 
-        logger.verbose(
+        logger.info(
             f"Prune '{self.name}' plan workdir '{self.plan_workdir}'.", color="magenta", level=3
         )
 

@@ -1,8 +1,9 @@
 provision:
     how: virtual
-    image: fedora
 execute:
     script: 'true'
+context:
+    plan-var: [foo, fee]
 
 # Default layout test - single guest
 /default-layout:
@@ -18,16 +19,23 @@ execute:
     ansible:
         inventory:
             layout: layout-comprehensive.yaml
+    environment:
+        COMMON_VAR: value1
     provision+:
       - name: frontend-1
         role: webserver
+        how: virtual
         ansible:
             group: frontend  # Precedence over role
             vars:
                 custom_var: value1
+        environment:
+            CUSTOM_VAR: value2
       - name: backend-1
         role: backend
+        how: container
       - name: orphan-host  # No group -> should go to ungrouped
+        how: local
       - name: auto-group-host
         ansible:
             group: auto-created  # Group doesn't exist in layout -> auto-creation

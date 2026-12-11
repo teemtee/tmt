@@ -4,9 +4,9 @@ Koji Artifact Provider
 
 import types
 from abc import abstractmethod
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from functools import cached_property
-from typing import Any, Optional, TypeVar
+from typing import Any, ClassVar, Optional, TypeVar
 from urllib.parse import urljoin
 
 import tmt.log
@@ -20,6 +20,8 @@ from tmt.steps.prepare.artifact.providers import (
     ArtifactProviderId,
     provides_artifact_provider,
 )
+from tmt.utils import PrepareError
+from tmt.utils.hints import print_hints
 
 koji: Optional[types.ModuleType] = None
 
@@ -29,16 +31,7 @@ ClientSession: Any
 tmt.utils.hints.register_hint(
     'artifact-provider/koji',
     """
-The ``koji`` Python package is required by tmt for Koji integration.
-
-To quickly test Koji presence, you can try running:
-
-    python -c 'import koji'
-
-* Users who installed tmt from PyPI should install the ``koji`` package
-  via ``pip install koji``. On Fedora/RHEL systems, ``python3-gssapi``
-  must be installed first to allow ``pip`` to build and use the required
-  GSSAPI bindings.
+The ``koji`` package is required by tmt for Koji artifact integration.
 """,
 )
 
@@ -50,8 +43,6 @@ def import_koji(logger: tmt.log.Logger) -> None:
         import koji
         from koji import ClientSession
     except ImportError as error:
-        from tmt.utils.hints import print_hints
-
         print_hints('artifact-provider/koji', logger=logger)
 
         raise tmt.utils.GeneralError("Could not import koji package.") from error
@@ -79,6 +70,12 @@ class KojiArtifactProvider(ArtifactProvider):
         provider = KojiArtifactProvider("koji.build:123456", logger)
         artifacts = provider.download_artifacts(guest, Path("/tmp"), [])
     """
+
+    # TODO: Expose the koji profile to be used better
+    #: Koji profile that defines how to connect to the koji instance
+    profile: ClassVar[str] = "koji"
+    #: The registered hint to display if the import or profile read fails
+    _import_hint: ClassVar[str] = "artifact-provider/koji"
 
     _session: "ClientSession" = simple_field(init=False)
 
@@ -122,7 +119,12 @@ class KojiArtifactProvider(ArtifactProvider):
         Also :py:attr:`_top_url` and :py:attr:`_api_url` being the base URL for the Koji instance.
         """
         import_koji(self.logger)
-        config = koji.read_config("koji")  # type: ignore[union-attr]
+        try:
+            config = koji.read_config(self.profile)  # type: ignore[union-attr]
+        except koji.ConfigurationError as error:  # type: ignore[union-attr]
+            print_hints(self._import_hint, logger=self.logger)
+            raise PrepareError(f"Could not import the koji profile {self.profile}.") from error
+
         self._api_url = api_url or config.get("server")
         self._top_url = top_url or config.get("topurl")
 
@@ -201,7 +203,13 @@ class KojiArtifactProvider(ArtifactProvider):
 
 
 @provides_artifact_provider("koji.task")
+@container
 class KojiTask(KojiArtifactProvider):
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        # TODO: Find a better home for this action
+        self._populate_artifacts()
+
     @cached_property
     def build_id(self) -> Optional[int]:
         task_id = int(self.id)
@@ -244,19 +252,23 @@ class KojiTask(KojiArtifactProvider):
             repo_id=self.parent.data.repository_name,
         )
 
-    @cached_property
-    def artifacts(self) -> Sequence[ArtifactInfo]:
-        self.logger.debug(f"Fetching RPMs for task '{self.id}'.")
+    def _populate_artifacts(self) -> None:
+        self.logger.debug(f"Fetching RPMs for task '{self.id}'.", level=2)
         # If task produced a build, reuse build path
         if self.build_id is not None:
             self.logger.debug(
-                f"Task '{self.id}' produced build '{self.build_id}', fetching RPMs from the build."
+                f"Task '{self.id}' produced build '{self.build_id}', "
+                f"fetching RPMs from the build.",
+                level=3,
             )
             assert self.build_provider is not None
-            return list(self.build_provider.artifacts)
+            self._artifacts.extend(self.build_provider.artifacts)
+            return
 
         # Otherwise, list the task output files for scratch builds
-        self.logger.debug(f"Task '{self.id}' did not produce a build, fetching scratch RPMs.")
+        self.logger.debug(
+            f"Task '{self.id}' did not produce a build, fetching scratch RPMs.", level=3
+        )
 
         artifacts: list[ArtifactInfo] = []
         seen_ids = set()  # Multiple tasks may produce the same RPM
@@ -264,7 +276,7 @@ class KojiTask(KojiArtifactProvider):
         for child_task in self._get_task_children(int(self.id)):
             for filename in self._call_api("listTaskOutput", child_task):
                 if not filename.endswith(".rpm"):
-                    self.logger.warning(f"Skipping '{filename}': not an RPM")
+                    self.logger.debug(f"Skipping '{filename}': not an RPM", level=3)
                     continue
                 rpm = self.make_rpm_artifact(child_task, filename)
                 if rpm.id not in seen_ids:
@@ -272,30 +284,43 @@ class KojiTask(KojiArtifactProvider):
                     seen_ids.add(rpm.id)
                 else:
                     self.logger.debug(
-                        f"Skipping redundant RPM '{rpm.id}' from task '{child_task}'"
+                        f"Skipping redundant RPM '{rpm.id}' from task '{child_task}'", level=3
                     )
 
-        return artifacts
+        self._artifacts.extend(artifacts)
 
 
 @provides_artifact_provider('koji.build')
+@container
 class KojiBuild(KojiArtifactProvider):
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        # TODO: Find a better home for this action
+        self._populate_artifacts()
+
     @cached_property
     def build_id(self) -> int:
         return int(self.id)
 
-    @cached_property
-    def artifacts(self) -> Sequence[ArtifactInfo]:
-        self.logger.debug(f"Fetching RPMs for build '{self.build_id}'.")
+    def _populate_artifacts(self) -> None:
+        self.logger.debug(f"Fetching RPMs for build '{self.build_id}'.", level=2)
 
-        return [
-            self.make_rpm_artifact(rpm_dict)
-            for rpm_dict in self._call_api("listBuildRPMs", self.build_id)
-        ]
+        self._artifacts.extend(
+            [
+                self.make_rpm_artifact(rpm_dict)
+                for rpm_dict in self._call_api("listBuildRPMs", self.build_id)
+            ]
+        )
 
 
 @provides_artifact_provider("koji.nvr")
+@container
 class KojiNvr(KojiArtifactProvider):
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        # TODO: Find a better home for this action
+        self._populate_artifacts()
+
     @cached_property
     def build_info(self) -> Optional[dict[str, Any]]:
         """
@@ -315,11 +340,10 @@ class KojiNvr(KojiArtifactProvider):
         assert isinstance(build_id, int)
         return build_id
 
-    @cached_property
-    def artifacts(self) -> Sequence[ArtifactInfo]:
+    def _populate_artifacts(self) -> None:
         """
         RPM artifacts for the given NVR.
         """
-        self.logger.debug(f"Fetching RPMs for NVR '{self.id}'.")
+        self.logger.debug(f"Fetching RPMs for NVR '{self.id}'.", level=2)
         assert self.build_provider is not None
-        return list(self.build_provider.artifacts)
+        self._artifacts.extend(self.build_provider.artifacts)

@@ -7,7 +7,7 @@ import pathlib
 import re
 import textwrap
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any, Callable, Optional, Union
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Optional, Protocol, Union
 
 import click
 
@@ -16,6 +16,7 @@ import tmt.log
 import tmt.utils
 import tmt.utils.feeling_safe
 from tmt.container import container
+from tmt.plugins import Method
 
 # When dealing with older Click packages (I'm looking at you, Python 3.6),
 # we need to define FC on our own.
@@ -109,8 +110,6 @@ class Path(click.ParamType):  # type: ignore[type-arg]
             ctx=ctx,
         )
 
-
-MethodDictType = dict[str, click.core.Command]
 
 # Originating in click.decorators, an opaque type describing "decorator" functions
 # produced by click.option() calls: not options, but decorators, functions that attach
@@ -685,56 +684,76 @@ RECIPE_OPTIONS: list[ClickOptionDecoratorType] = [
 ]
 
 
+def add_options_to_command(command: FC, options: Iterable[ClickOptionDecoratorType]) -> FC:
+    """
+    Attach the given options to the given command.
+
+    :param command: command to update.
+    :param options: options to attach. They are applied in the order.
+    :returns: the given command.
+    """
+
+    for option in options:
+        command = option(command)
+
+    return command
+
+
 def create_options_decorator(options: list[ClickOptionDecoratorType]) -> Callable[[FC], FC]:
     def common_decorator(fn: FC) -> FC:
-        for option in reversed(options):
-            fn = option(fn)
-
-        return fn
+        return add_options_to_command(fn, reversed(options))
 
     return common_decorator
 
 
-def create_method_class(methods: MethodDictType) -> type[click.Command]:
+class OnInvokeCallback(Protocol):
     """
-    Create special class to handle different options for each method
-
-    Accepts dictionary with method names and corresponding commands:
-    For example: {'fmf', <click.core.Command object at 0x7f3fe04fded0>}
-    Methods should be already sorted according to their priority.
+    A callback to invoke when the method dispatcher command runs.
     """
 
-    def is_likely_subcommand(arg: str, subcommands: list[str]) -> bool:
-        """
-        Return true if arg is the beginning characters of a subcommand
-        """
+    def __call__(self, context: 'tmt.cli.Context', **kwargs: Any) -> None:
+        pass
 
-        return any(subcommand.startswith(arg) for subcommand in subcommands)
 
-    class MethodCommand(click.Command):
+def create_method_dispatcher_class(
+    method_map: dict[str, click.core.Command],
+    likely_subcommands: Optional[Sequence[str]] = None,
+    default_method: Optional[tuple[Method[Any], click.core.Command]] = None,
+    consume_everything: bool = False,
+) -> type[click.Command]:
+    """
+    Create special command to dispatch different commands based on an option.
+
+    Based on the value of the ``--how`` option, a command is selected,
+    and the follow-up command-line interaction happens against the
+    selected command.
+
+    :param method_map: a mapping between a value of the ``--how`` option,
+        and a command it maps to.
+    :param likely_subcommands: if set, unknown command line arguments
+        would be checked against items of this collection. When found
+        in the collection, the dispatcher would stop looking for matching
+        method, assuming new subcommand begins on the command line.
+    :param default_method: if set, it serves as the default value for
+        the CLI option, and is used when no ``how`` is detected.
+    :param consume_everything: if set, when reaching unexpected token,
+        the search for ``--how`` option would continue. Otherwise, the
+        command stops looking.
+    :returns: command class that can invoke command based on the value
+        of the ``--how`` option.
+    """
+
+    class HowableCommand(click.Command):
         _method: Optional[click.Command] = None
 
         def _check_method(self, context: 'tmt.cli.Context', args: list[str]) -> None:
-            """
-            Manually parse the --how option
-            """
-
-            # Avoiding circular imports
-            import tmt.steps
-
-            # TODO: this one is weird: `tmt.utils` is already imported on module
-            # level, yet pyright believes `"utils" is not a known member of module
-            # "tmt"`. Maybe there's some circular import, but I've been unable to
-            # find it.
-            import tmt.utils
-
-            how = None
-            subcommands = tmt.steps.STEPS + tmt.steps.ACTIONS + ['tests', 'plans']
+            how: Optional[str] = None
 
             def _find_option_by_arg(arg: str) -> Optional[click.Parameter]:
                 for option in self.params:
                     if arg in option.opts or arg in option.secondary_opts:
                         return option
+
                 return None
 
             def _find_how(args: list[str]) -> Optional[str]:
@@ -799,16 +818,20 @@ def create_method_class(methods: MethodDictType) -> type[click.Command]:
 
                         continue
 
-                    if is_likely_subcommand(arg, subcommands):
-                        # Found a subcommand
-                        return None
+                    if likely_subcommands:
+                        if any(subcommand.startswith(arg) for subcommand in likely_subcommands):
+                            # Found a subcommand
+                            return None
 
-                    # We're left with a string that does not start with `-`, and which has not
-                    # been claimed by an option. It is highly likely this is a misspelled
-                    # subcommand name.
-                    raise tmt.utils.SpecificationError(
-                        f"Invalid subcommand of 'run' found: '{arg}'."
-                    )
+                        # We're left with a string that does not start with `-`, and which has not
+                        # been claimed by an option. It is highly likely this is a misspelled
+                        # subcommand name.
+                        raise tmt.utils.SpecificationError(
+                            f"Unable to parse command line, left with unexpected argument '{arg}'."
+                        )
+
+                    if not consume_everything:
+                        return None
 
                 return None
 
@@ -817,22 +840,23 @@ def create_method_class(methods: MethodDictType) -> type[click.Command]:
 
             # Find method with the first matching prefix
             if how is not None:
-                for method in methods:
-                    if method.startswith(how):
-                        self._method = methods[method]
+                for method_name, command in method_map.items():
+                    if method_name.startswith(how):
+                        self._method = command
                         break
+
+            elif default_method is not None:
+                how = default_method[0].name
+                self._method = default_method[1]
 
             if how and self._method is None:
                 from tmt.utils.hints import print_hints
 
                 # Use run for logging, steps may not be initialized yet
-                assert context.obj.run is not None  # narrow type
                 assert self.name is not None  # narrow type
 
-                print_hints(
-                    f'{self.name}/{how}', ignore_missing=True, logger=context.obj.run._logger
-                )
-                print_hints(self.name, ignore_missing=True, logger=context.obj.run._logger)
+                print_hints(f'{self.name}/{how}', ignore_missing=True, logger=context.obj.logger)
+                print_hints(self.name, ignore_missing=True, logger=context.obj.logger)
 
                 raise tmt.utils.SpecificationError(f"Unsupported {self.name} method '{how}'.")
 
@@ -840,18 +864,216 @@ def create_method_class(methods: MethodDictType) -> type[click.Command]:
             self, context: 'tmt.cli.Context', args: list[str]
         ) -> list[str]:
             self._check_method(context, args)
+
             if self._method is not None:
                 return self._method.parse_args(context, args)
+
             return super().parse_args(context, args)
 
         def get_help(self, context: 'tmt.cli.Context') -> str:  # type: ignore[override]
             if self._method is not None:
                 return self._method.get_help(context)
+
             return super().get_help(context)
 
         def invoke(self, context: 'tmt.cli.Context') -> Any:  # type: ignore[override]
             if self._method:
                 return self._method.invoke(context)
+
             return super().invoke(context)
 
-    return MethodCommand
+    return HowableCommand
+
+
+# TODO: this could become a method of a custom `click.Command` class.
+# See https://github.com/teemtee/tmt/issues/5380.
+def _create_base_command(
+    name: str,
+    owner: str,
+    usage: str,
+    methods: Sequence[Method[Any]],
+    options: Sequence[ClickOptionDecoratorType],
+    command_class: Optional[type[click.Command]] = None,
+    on_invoke: Optional[OnInvokeCallback] = None,
+    default_method: Optional[Method[Any]] = None,
+    strict_choices: bool = False,
+) -> click.Command:
+    """
+    Create a base command for both method and dispatcher commands.
+
+    :param name: name of the command.
+    :param owner: label of the "owner" of the command - a step,
+        individual plugin, etc. Used for nicer help messages.
+    :param usage: the text to print out as command's "usage text", i.e.
+        before listing options and their help.
+    :param methods: methods to allow as ``--how`` values.
+    :param options: options to attach to the created command.
+    :param command_class: if set, use this class instead of the default
+        one when constructing the command.
+    :param on_invoke: if set, call this callable when command gets
+        invoked.
+    :param default_method: if set, it serves as the default value for
+        the CLI option.
+    :param strict_choices: if set, the values accepted by ``--how``
+        would be constrained to the method names only. Otherwise, the
+        restriction is left to the ``on_invoke`` & co.
+    """
+
+    # First, the actual command code.
+    def command(context: 'tmt.cli.Context', **kwargs: Any) -> None:
+        if on_invoke is not None:
+            on_invoke(context, **kwargs)
+
+    # Then apply the options by invoking them as if they were decorators.
+    command = add_options_to_command(command, options)
+
+    default = default_method.name if default_method else None
+    # Cannot use `choices=...` by default, because we want to allow values
+    # that are not on the list *as long as they are clearly matching values
+    # on the list*. For example, `virtual` is absolutely acceptable as
+    # long as some `virtual.*` plugin is available.
+    #
+    # TODO: see https://github.com/teemtee/tmt/issues/4575 for removal
+    # of this feature.
+    choices = [method.name for method in methods] if strict_choices else None
+
+    # And then the rest, `@option(...)` for `--how`, context, and
+    # finally `@click.command(...)`.
+    command = option(
+        '-h',
+        '--how',
+        metavar='|'.join(sorted(method.name for method in methods)),
+        choices=choices,
+        default=default,
+        help=f'Use specified method for {owner}.',
+    )(command)
+
+    # ignore[arg-type]: `pass_context` annotations add `Context`
+    # parameter, but we already have that one, because we use it
+    # in the command code. This is probably much less visible when
+    # `pass_context` is used as a decorator.
+    command = click.pass_context(command)  # type: ignore[arg-type]
+
+    return click.command(cls=command_class, help=usage, name=name)(command)
+
+
+def create_method_dispatcher_command(
+    methods: Sequence[Method[Any]],
+    owner: str,
+    dispatcher_usage: str,
+    base_options: Optional[Sequence[ClickOptionDecoratorType]] = None,
+    allow_other_subcommands: bool = False,
+    likely_subcommands: Optional[Sequence[str]] = None,
+    on_invoke: Optional[OnInvokeCallback] = None,
+    default_method: Optional[Method[Any]] = None,
+    strict_choices: bool = False,
+) -> click.Command:
+    """
+    Create a "dispatcher" command that invokes others based on ``--how`` option.
+
+    A dispatcher command will inspect its ``-how`` option, and then
+    it will try to find the "implementation method" selected by the
+    option, which would be then invoked to handle the follow-up work.
+
+    :param methods: methods the command can pick from.
+    :param owner: label of the "owner" of the command - a step,
+        individual plugin, etc. Used for nicer help messages, and as
+        a name of the created command.
+    :param dispatcher_usage: the text to print out as command's "usage
+        text", i.e. before listing options and their help.
+    :param likely_subcommands: if set, unknown command line arguments
+        would be checked against items of this collection. When found
+        in the collection, the dispatcher would stop looking for matching
+        method, assuming new subcommand begins on the command line.
+    :param on_invoke: if set, call this callable when command gets
+        invoked.
+    """
+
+    base_options = base_options or []
+    likely_subcommands = likely_subcommands or ()
+
+    # Build one command for each of the methods.
+    method_map: dict[str, click.Command] = {}
+    default_method_entry: Optional[tuple[Method[Any], click.core.Command]] = None
+
+    for method in methods:
+        # Begin with the base command shared by plugins of this set.
+        command = _create_base_command(
+            method.name,
+            owner,
+            method.usage,
+            methods,
+            base_options,
+            default_method=default_method,
+            on_invoke=on_invoke,
+            strict_choices=strict_choices,
+        )
+
+        # Then, add plugin-specific options.
+        command = add_options_to_command(command, method.plugin_class.options(how=method.name))
+
+        method_map[method.name] = command
+
+        if default_method is not None and method.name == default_method.name:
+            default_method_entry = (default_method, command)
+
+        for param in command.params:
+            if param.name == 'how':
+                continue
+
+            if not isinstance(param, click.Option):
+                continue
+
+            assert command.name is not None  # narrow type
+            assert param.name is not None  # narrow type
+
+            command_name, method_name, param_name = (
+                owner.upper(),
+                method.name.upper(),
+                param.name.upper(),
+            )
+
+            envvar = f'TMT_PLUGIN_{command_name}_{method_name}_{param_name}'
+
+            # We do not want to overwrite existing envvar setup of the parameter,
+            # we want to *add* our variable. The `envvar` attribute can be of
+            # different types, carefully modify each variant:
+
+            # Unset...
+            if param.envvar is None:
+                param.envvar = [envvar]
+
+            # ..., a string, i.e. a single pre-set envvar, ...
+            elif isinstance(param.envvar, str):
+                param.envvar = [param.envvar, envvar]
+
+            # ..., a list of strings, i.e. several pre-set envvars, or...
+            elif isinstance(param.envvar, list):
+                param.envvar.append(envvar)
+
+            # ... or an unexpected type we don't know how to handle.
+            else:
+                raise tmt.utils.GeneralError(
+                    f"Envvar property of '{param.name}' option "
+                    f"set to unexpected type '{type(param.envvar)}'."
+                )
+
+    # Now when we have all commands, we can create the dispatcher command.
+    dispatcher_command_class = create_method_dispatcher_class(
+        method_map,
+        likely_subcommands=likely_subcommands,
+        default_method=default_method_entry,
+        consume_everything=not allow_other_subcommands,
+    )
+
+    return _create_base_command(
+        owner,
+        owner,
+        dispatcher_usage,
+        methods,
+        base_options,
+        default_method=default_method,
+        command_class=dispatcher_command_class,
+        on_invoke=on_invoke,
+        strict_choices=strict_choices,
+    )

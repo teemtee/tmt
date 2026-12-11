@@ -9,7 +9,7 @@ rlJournalStart
         rlLogInfo "Testing Ansible inventory generation functionality"
     rlPhaseEnd
 
-    tmt_command="tmt run -vv --scratch --id ${run} plan --name"
+    tmt_command="tmt -c cli-var=bar run -vv --scratch --id ${run} plan --name"
 
     planName="plan/default-layout"
     rlPhaseStartTest "Inventory generation with no layout (default layout)"
@@ -25,6 +25,13 @@ rlJournalStart
             rlRun "cat $inventory_file"
             rlRun "yq -e '.all' $inventory_file" 0 "Has 'all' group"
             rlRun "yq -e '.all.hosts' $inventory_file" 0 "Has 'hosts' section"
+
+            # Check context vars
+            rlRun "yq -e '.all.vars.tmt.context' $inventory_file" 0 "Has 'tmt.context' vars"
+            rlRun -s "yq -e '.all.vars.tmt.context.cli-var' $inventory_file"
+            rlAssertGrep "- bar" $rlRun_LOG
+            rlRun -s "yq -e '.all.vars.tmt.context.plan-var' $inventory_file"
+            rlAssertGrep "- foo" $rlRun_LOG
         else
             rlFail "Inventory file not found or doesn't exist at expected location"
         fi
@@ -44,14 +51,50 @@ rlJournalStart
             rlRun "yq -e '.all' $inventory_file" 0 "Has 'all' group"
             rlRun "yq -e '.all.hosts' $inventory_file" 0 "Has 'hosts' section"
 
-            # Host vars specified in metadata are added to 'all' group
-            rlAssertEquals "Frontend host has custom variable" "value1" "$(yq -r '.all.hosts."frontend-1".custom_var' $inventory_file)"
+            # Check host variables
+            # virtual provision
+            rlRun -s "yq -e '.all.hosts.\"frontend-1\"' $inventory_file" 0 "Get virtual guest"
+            rlAssertGrep "tmt_env:" $rlRun_LOG
+            rlAssertGrep "ansible_connection: ssh" $rlRun_LOG
+            rlAssertGrep "ansible_host:" $rlRun_LOG
+            rlAssertGrep "ansible_port:" $rlRun_LOG
+            rlAssertGrep "ansible_user:" $rlRun_LOG
+            # Custom var is inserted in this one
+            rlAssertGrep "custom_var: value1" $rlRun_LOG
+            rlRun -s "yq -e '.all.hosts.\"frontend-1\".tmt_env' $inventory_file" 0 "Get virtual guest environments"
+            rlAssertGrep "COMMON_VAR: value1" $rlRun_LOG
+            rlAssertGrep "CUSTOM_VAR: value2" $rlRun_LOG
+            # Check other common environment variables
+            rlAssertGrep "TMT_VERSION:" $rlRun_LOG
+            rlAssertGrep "TMT_PLAN_DATA:" $rlRun_LOG
+            # Should not have the host's environment variables
+            rlAssertNotGrep "PWD:" $rlRun_LOG
+            rlAssertNotGrep "SHELL:" $rlRun_LOG
+            rlAssertNotGrep "USER:" $rlRun_LOG
 
-            # TMT-provided ansible behavioral vars are added automatically
-            rlRun "yq -e '.all.hosts.\"frontend-1\".ansible_host' $inventory_file" 0 "Host has ansible_host env var"
-            rlRun "yq -e '.all.hosts.\"frontend-1\".ansible_connection' $inventory_file" 0 "Host has ansible_connection env var"
-            rlRun "yq -e '.all.hosts.\"frontend-1\".ansible_user' $inventory_file" 0 "Host has ansible_user env var"
-            rlRun "yq -e '.all.hosts.\"frontend-1\".ansible_port' $inventory_file" 0 "Host has ansible_port env var"
+            # container provision
+            rlRun -s "yq -e '.all.hosts.\"backend-1\"' $inventory_file" 0 "Get container guest"
+            rlAssertGrep "tmt_env:" $rlRun_LOG
+            rlAssertGrep "ansible_connection: podman" $rlRun_LOG
+            rlAssertGrep "ansible_host:" $rlRun_LOG
+            rlAssertNotGrep "ansible_port:" $rlRun_LOG
+            rlAssertNotGrep "ansible_user:" $rlRun_LOG
+            rlAssertNotGrep "custom_var:" $rlRun_LOG
+            rlRun -s "yq -e '.all.hosts.\"backend-1\".tmt_env' $inventory_file" 0 "Get container guest environments"
+            rlAssertGrep "COMMON_VAR: value1" $rlRun_LOG
+            rlAssertNotGrep "CUSTOM_VAR:" $rlRun_LOG
+
+            # local provision
+            rlRun -s "yq -e '.all.hosts.\"orphan-host\"' $inventory_file" 0 "Get local guest"
+            rlAssertGrep "tmt_env:" $rlRun_LOG
+            rlAssertGrep "ansible_connection: local" $rlRun_LOG
+            rlAssertGrep "ansible_host: localhost" $rlRun_LOG
+            rlAssertNotGrep "ansible_port:" $rlRun_LOG
+            rlAssertNotGrep "ansible_user:" $rlRun_LOG
+            rlAssertNotGrep "custom_var:" $rlRun_LOG
+            rlRun -s "yq -e '.all.hosts.\"orphan-host\".tmt_env' $inventory_file" 0 "Get local guest environments"
+            rlAssertGrep "COMMON_VAR: value1" $rlRun_LOG
+            rlAssertNotGrep "CUSTOM_VAR:" $rlRun_LOG
 
             # 'role' works to specify group when ansible.group is not provided
             rlRun "yq -e '.all.children.webservers.children.backend.hosts.\"backend-1\"' $inventory_file" 0 "Host in role group (backend)"
@@ -71,6 +114,13 @@ rlJournalStart
             # Debug: Show the actual inventory structure around auto-created group
             rlRun "yq -r '.all.children | keys' $inventory_file" 0 "Show all children groups"
             rlRun "yq -e '.all.children.\"auto-created\".hosts.\"auto-group-host\"' $inventory_file" 0 "Auto-created group exists"
+
+            # Check context vars
+            rlRun "yq -e '.all.vars.tmt.context' $inventory_file" 0 "Has 'tmt.context' vars"
+            rlRun -s "yq -e '.all.vars.tmt.context.cli-var' $inventory_file"
+            rlAssertGrep "- bar" $rlRun_LOG
+            rlRun -s "yq -e '.all.vars.tmt.context.plan-var' $inventory_file"
+            rlAssertGrep "- foo" $rlRun_LOG
 
             # Ansible tasks are executed on correct hosts based on group membership
             # This validates that TMT-generated inventory correctly drives Ansible task execution
@@ -121,6 +171,12 @@ rlJournalStart
             # Verify host with custom group still works
             rlRun "yq -e '.all.children.\"custom-group\".hosts.\"custom-host\"' $inventory_file" 0 "Host with custom group works"
 
+            # Check context vars
+            rlRun "yq -e '.all.vars.tmt.context' $inventory_file" 0 "Has 'tmt.context' vars"
+            rlRun -s "yq -e '.all.vars.tmt.context.cli-var' $inventory_file"
+            rlAssertGrep "- bar" $rlRun_LOG
+            rlRun -s "yq -e '.all.vars.tmt.context.plan-var' $inventory_file"
+            rlAssertGrep "- foo" $rlRun_LOG
         else
             rlFail "Inventory file not found or doesn't exist at expected location"
         fi

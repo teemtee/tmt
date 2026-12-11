@@ -2,6 +2,7 @@ from typing import Any, Optional
 
 import tmt.base.core
 import tmt.base.plan
+import tmt.container
 import tmt.export
 import tmt.log
 import tmt.utils
@@ -9,11 +10,28 @@ import tmt.utils.templates
 from tmt.utils import Path
 
 
+@tmt.container.container
+class TemplateExporterData(tmt.export.ExportPluginData):
+    template: Optional[Path] = tmt.container.field(
+        option='--template',
+        default=None,
+        metavar='PATH',
+        help='Path to the template to render',
+        normalize=tmt.utils.normalize_path,
+    )
+
+
 @tmt.base.core.FmfId.provides_export('template')
 @tmt.base.core.Test.provides_export('template')
 @tmt.base.plan.Plan.provides_export('template')
 @tmt.base.core.Story.provides_export('template')
-class TemplateExporter(tmt.export.ExportPlugin):
+class TemplateExporter(tmt.export.ExportPlugin[TemplateExporterData]):
+    """
+    Export objects as documents rendered from a template.
+    """
+
+    _data_class = TemplateExporterData
+
     @classmethod
     def render_template(
         cls,
@@ -28,25 +46,22 @@ class TemplateExporter(tmt.export.ExportPlugin):
             logger=tmt.log.Logger.get_bootstrap_logger(),
             assert_file=True,
         )
-        assert isinstance(template_filepath, Path)  # Narrow type
+
         return tmt.utils.templates.render_template_file(
             template_filepath,
             KEYS=keys,
             **variables,
         )
 
-    @classmethod
     def export_fmfid_collection(
-        cls,
+        self,
         fmf_ids: list[tmt.base.core.FmfId],
         keys: Optional[list[str]] = None,
-        template: Optional[Path] = None,
-        **kwargs: Any,
     ) -> str:
         return '\n\n'.join(
             [
-                cls.render_template(
-                    template_filepath=template,
+                self.render_template(
+                    template_filepath=self.data.template,
                     default_template_filename='default-fmfid.j2',
                     keys=keys,
                     FMF_ID=fmf_id,
@@ -55,18 +70,15 @@ class TemplateExporter(tmt.export.ExportPlugin):
             ]
         )
 
-    @classmethod
     def export_test_collection(
-        cls,
+        self,
         tests: list[tmt.base.core.Test],
         keys: Optional[list[str]] = None,
-        template: Optional[Path] = None,
-        **kwargs: Any,
     ) -> str:
         return '\n\n'.join(
             [
-                cls.render_template(
-                    template_filepath=template,
+                self.render_template(
+                    template_filepath=self.data.template,
                     default_template_filename='default-test.j2',
                     keys=keys,
                     TEST=test,
@@ -75,18 +87,15 @@ class TemplateExporter(tmt.export.ExportPlugin):
             ]
         )
 
-    @classmethod
     def export_plan_collection(
-        cls,
+        self,
         plans: list[tmt.base.plan.Plan],
         keys: Optional[list[str]] = None,
-        template: Optional[Path] = None,
-        **kwargs: Any,
     ) -> str:
         return '\n\n'.join(
             [
-                cls.render_template(
-                    template_filepath=template,
+                self.render_template(
+                    template_filepath=self.data.template,
                     default_template_filename='default-plan.j2',
                     keys=keys,
                     PLAN=plan,
@@ -95,23 +104,18 @@ class TemplateExporter(tmt.export.ExportPlugin):
             ]
         )
 
-    @classmethod
     def export_story_collection(
-        cls,
+        self,
         stories: list[tmt.base.core.Story],
         keys: Optional[list[str]] = None,
-        template: Optional[Path] = None,
-        include_title: bool = True,
-        **kwargs: Any,
     ) -> str:
         return '\n\n'.join(
             [
-                cls.render_template(
-                    template_filepath=template,
+                self.render_template(
+                    template_filepath=self.data.template,
                     default_template_filename='default-story.j2',
                     keys=keys,
                     STORY=story,
-                    INCLUDE_TITLE=include_title,
                 )
                 for story in stories
             ]

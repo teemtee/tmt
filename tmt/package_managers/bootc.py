@@ -6,7 +6,7 @@ from typing import Any, Optional
 import fmf.utils
 
 import tmt.utils
-from tmt.container import PYDANTIC_V1, ConfigDict, MetadataContainer
+from tmt.container import ConfigDict, MetadataContainer
 from tmt.guest import TransferOptions
 from tmt.package_managers import (
     Installable,
@@ -27,13 +27,7 @@ class BootcMetadataContainer(MetadataContainer):
     This is a minimal version only including relevant fields for tmt.
     """
 
-    if PYDANTIC_V1:
-
-        class Config(MetadataContainer.Config):
-            # Allow unknown fields to support schema extensions and newer bootc versions
-            extra = "allow"
-    else:
-        model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="allow")
 
 
 class ImageReference(BootcMetadataContainer):
@@ -373,7 +367,7 @@ class Bootc(PackageManager[BootcEngine]):
             return
 
         self.assert_config_manager()
-        self.verbose('enable repo', fmf.utils.listed(repo_ids), color='green')
+        self.info('enable repo', fmf.utils.listed(repo_ids), color='green', level=1)
         self.engine.enable_repository(*repo_ids)
 
     def disable_repository(self, *repo_ids: str) -> None:
@@ -381,7 +375,7 @@ class Bootc(PackageManager[BootcEngine]):
             return
 
         self.assert_config_manager()
-        self.verbose('disable repo', fmf.utils.listed(repo_ids), color='green')
+        self.info('disable repo', fmf.utils.listed(repo_ids), color='green', level=1)
         self.engine.disable_repository(*repo_ids)
 
     def finalize_installation(self) -> CommandOutput:

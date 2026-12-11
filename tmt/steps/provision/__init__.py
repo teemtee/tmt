@@ -105,7 +105,7 @@ class ProvisionPlugin(tmt.steps.GuestlessPlugin[ProvisionStepDataT, None]):
     how = 'virtual'
 
     # Methods ("how: ..." implementations) registered for the same step.
-    _supported_methods: PluginRegistry[tmt.steps.Method] = PluginRegistry('step.provision')
+    _supported_methods = PluginRegistry('step.provision')
 
     # TODO: Generics would provide a better type, https://github.com/teemtee/tmt/issues/1437
     _guest: Optional[tmt.guest.Guest] = None
@@ -362,7 +362,7 @@ class Provision(tmt.steps.Step):
         ):
             layout_path = self.plan.anchor_path / self.plan.ansible.inventory.layout
 
-        inventory = AnsibleInventory.generate(self.ready_guests, layout_path)
+        inventory = AnsibleInventory.generate(self.ready_guests, self.plan, layout_path)
         self.write(inventory_path, tmt.utils.to_yaml(inventory))
 
         self.info('ansible', f"Inventory saved to '{inventory_path}'")
@@ -502,7 +502,7 @@ class Provision(tmt.steps.Step):
         # Guest list in verbose mode
         for guest in self.ready_guests:
             if not guest.name.startswith(tmt.utils.DEFAULT_NAME):
-                self.verbose(guest.name, color='red', shift=2)
+                self.info(guest.name, color='red', shift=2, level=1)
 
     def go(self, force: bool = False) -> None:
         """
