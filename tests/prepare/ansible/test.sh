@@ -22,6 +22,7 @@ rlJournalStart
 
         rlRun "pushd data"
         rlRun "run=\$(mktemp -d)" 0 "Create run directory"
+        rlRun "export RUNNER_VAR=secret"
         # Start local server in current directory (data)
         python3 ../../../utils/http_server.py &
         server_pid=$!
@@ -55,9 +56,9 @@ rlJournalStart
 
                 # Run given method
                 if [ "$PROVISION_HOW" = "local" ]; then
-                    rlRun "tmt run -i $run --scratch -av provision -h $PROVISION_HOW           plan -n /$plan"
+                    rlRun "tmt run -i $run -e CLI_VAR=value3 --scratch -av provision --update -h $PROVISION_HOW           plan -n /$plan"
                 else
-                    rlRun "tmt run -i $run --scratch -av provision -h $PROVISION_HOW -i $image plan -n /$plan"
+                    rlRun "tmt run -i $run -e CLI_VAR=value3 --scratch -av provision --update -h $PROVISION_HOW -i $image plan -n /$plan"
                 fi
 
                 # Verify extra-args were delivered
@@ -74,7 +75,7 @@ rlJournalStart
     rlPhaseStartCleanup
         # Kill the server
         kill $server_pid
-        rlRun "rm -rf $run" 0 "Removing run directory"
+#        rlRun "rm -rf $run" 0 "Removing run directory"
         rlRun "popd"
     rlPhaseEnd
 rlJournalEnd

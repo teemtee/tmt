@@ -22,6 +22,7 @@ rlJournalStart
 
         rlRun "pushd data"
         rlRun "run=\$(mktemp -d)" 0 "Create run directory"
+        rlRun "export RUNNER_VAR=secret"
     rlPhaseEnd
 
     while IFS= read -r image; do
@@ -46,9 +47,9 @@ rlJournalStart
 
             # Run given method
             if [ "$PROVISION_HOW" = "local" ]; then
-                rlRun "tmt run -i $run --scratch -av provision -h $PROVISION_HOW"
+                rlRun "tmt run -i $run -e CLI_VAR=value3 --scratch -av provision --update -h $PROVISION_HOW"
             else
-                rlRun "tmt run -i $run --scratch -av provision -h $PROVISION_HOW -i $image"
+                rlRun "tmt run -i $run -e CLI_VAR=value3 --scratch -av provision --update -h $PROVISION_HOW -i $image"
             fi
 
             # Check that created file is synced back
