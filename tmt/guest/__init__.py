@@ -959,13 +959,18 @@ class GuestFacts(SerializableContainer):
         *,
         debug_label: str,
     ) -> Optional['tmt.package_managers.GuestPackageManager']:
+        # guest.facts is not yet available, so recompute
+        sudo_prefix = self._query_sudo_prefix(guest)
+
         # Sort available package managers by priority and probe them one by one,
         # break after the first one is detected.
 
         for package_manager_class in sorted(
             plugin_classes, key=lambda pm: pm.probe_priority, reverse=True
         ):
-            if self._execute(guest, package_manager_class.probe_command):
+            if self._execute(
+                guest, package_manager_class.get_probe_command(sudo_prefix=sudo_prefix)
+            ):
                 guest.debug(
                     f'Discovered {debug_label}',
                     package_manager_class.NAME,

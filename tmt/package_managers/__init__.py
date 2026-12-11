@@ -548,6 +548,16 @@ class PackageManager(tmt.utils.Common, Generic[PackageManagerEngineT]):
     #: may be installed togethers, and therefore a priority is needed.
     probe_priority: int = 0
 
+    @classmethod
+    def get_probe_command(cls, *, sudo_prefix: str) -> Command:
+        """
+        Build a command to detect this package manager on a guest.
+
+        :param sudo_prefix: sudo prefix, if required
+        """
+
+        return cls.probe_command
+
     def __init__(self, *, guest: 'Guest', logger: tmt.log.Logger) -> None:
         super().__init__(logger=logger)
 
