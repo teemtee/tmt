@@ -44,6 +44,7 @@ def test_maximal_constraint(root_logger: Logger) -> None:
             {},
             {'pool': {'_op': '!=', '_value': 'foo.*'}},
             {},
+            {},
             {'and': [{}, {}]},
             {'cpu': {'cores': {'_op': '==', '_value': '2'}}},
             {},
