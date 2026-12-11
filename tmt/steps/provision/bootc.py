@@ -1,8 +1,6 @@
 import os
 from typing import TYPE_CHECKING, Optional, cast
 
-import click
-
 import tmt.hardware
 import tmt.log
 import tmt.steps
@@ -386,6 +384,7 @@ class ProvisionBootc(tmt.steps.provision.ProvisionPlugin[BootcData]):
         Provision the bootc instance
         """
 
+        logger = logger or self._logger
         super().go(logger=logger)
 
         self._check_if_podman_is_rootless()
@@ -442,8 +441,8 @@ class ProvisionBootc(tmt.steps.provision.ProvisionPlugin[BootcData]):
         data.image = f"file://{renamed_image}"
 
         if data.build_disk_image_only:
-            self.info("The disk image is converted and saved")
-            click.echo(tmt.log.indent(data.image, level=2))
+            logger.info("The disk image is converted and saved")
+            logger.info(data.image, level=2)
             return
 
         data.containerimage = containerimage

@@ -258,9 +258,9 @@ def main(
 
     # Show overview of available tests, plans and stories
     if click_contex.invoked_subcommand is None:
-        tmt.Test.overview(tree)
-        tmt.Plan.overview(tree)
-        tmt.Story.overview(tree)
+        tmt.Test.overview(tree, logger)
+        tmt.Plan.overview(tree, logger)
+        tmt.Story.overview(tree, logger)
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -541,7 +541,7 @@ def tests(context: Context, /, **kwargs: Any) -> None:
 
     # Show overview of available tests
     if context.invoked_subcommand is None:
-        tmt.Test.overview(context.obj.tree)
+        tmt.Test.overview(context.obj.tree, context.obj.logger)
 
 
 @tests.command(name='ls')
@@ -824,7 +824,7 @@ def tests_import(
         file_name = common.get('filename', 'main.fmf')
         common_path = path / file_name
         if not dry:
-            tmt.convert.write(common_path, common)
+            tmt.convert.write(common_path, common, context.obj.logger)
         else:
             context.obj.print(f"Metadata would be stored into '{common_path}'.", color='magenta')
         # Store individual data (as virtual tests)
@@ -839,14 +839,14 @@ def tests_import(
                     )
                 testcase_path = path / file_name
             if not dry:
-                tmt.convert.write(testcase_path, testcase)
+                tmt.convert.write(testcase_path, testcase, context.obj.logger)
             else:
                 context.obj.print(
                     f"Metadata would be stored into '{testcase_path}'.", color='magenta'
                 )
         # Adjust runtest.sh content and permission if needed
         if not dry:
-            tmt.convert.adjust_runtest(path / 'runtest.sh')
+            tmt.convert.adjust_runtest(path / 'runtest.sh', context.obj.logger)
 
 
 @tests.command(name="id")
@@ -890,7 +890,7 @@ def plans(context: Context, /, **kwargs: Any) -> None:
 
     # Show overview of available plans
     if context.invoked_subcommand is None:
-        tmt.Plan.overview(context.obj.tree)
+        tmt.Plan.overview(context.obj.tree, logger=context.obj.logger)
 
 
 @plans.command(name='ls')
@@ -1053,7 +1053,7 @@ def stories(context: Context, /, **kwargs: Any) -> None:
 
     # Show overview of available stories
     if context.invoked_subcommand is None:
-        tmt.Story.overview(context.obj.tree)
+        tmt.Story.overview(context.obj.tree, context.obj.logger)
 
 
 @stories.command(name='ls')

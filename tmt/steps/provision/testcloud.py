@@ -12,7 +12,6 @@ from collections.abc import Iterator
 from string import Template
 from typing import TYPE_CHECKING, Any, Optional, Union, cast
 
-import click
 import requests
 
 import tmt
@@ -1620,7 +1619,8 @@ class ProvisionTestcloud(tmt.steps.provision.ProvisionPlugin[ProvisionTestcloudD
         self.info("Locally available images")
         for filename in sorted(store_dir.glob('*.qcow2')):
             self.info(filename.name, shift=1, color='yellow')
-            click.echo(f"{store_dir / filename}")
+            # Keep stdout limited to image paths so scripts can parse the output
+            self.print(f"{store_dir / filename}")
 
     @classmethod
     def clean_images(cls, clean: 'tmt.base.core.Clean', dry: bool, workdir_root: Path) -> bool:

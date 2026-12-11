@@ -24,9 +24,6 @@ from typing import (
     cast,
 )
 
-import fmf.utils
-from click import echo
-
 import tmt.container
 import tmt.log
 import tmt.options
@@ -34,7 +31,7 @@ import tmt.utils
 from tmt.container import container, container_keys, simple_field
 from tmt.plugins import Method, PluginRegistry
 from tmt.utils import Path
-from tmt.utils.themes import style
+from tmt.utils.themes import style as style
 
 if TYPE_CHECKING:
     import tmt.base.core
@@ -47,10 +44,6 @@ bugzilla: Optional[types.ModuleType] = None
 
 # Until Bugzilla gets its own annotations and recognizable imports...
 BugzillaInstance = Any
-
-
-# TODO: why this exists?
-log = fmf.utils.Logging('tmt').logger
 
 
 # For linking bugs
@@ -428,7 +421,7 @@ class MarkdownFileSection:
     cleanup: list[str] = simple_field(default_factory=list)
 
 
-def get_bz_instance() -> BugzillaInstance:
+def get_bz_instance(logger: tmt.log.Logger) -> BugzillaInstance:
     """
     Import the bugzilla module and return BZ instance
     """
@@ -443,7 +436,7 @@ def get_bz_instance() -> BugzillaInstance:
     try:
         bz_instance: BugzillaInstance = bugzilla.Bugzilla(url=BUGZILLA_XMLRPC_URL)
     except Exception as exc:
-        log.debug(traceback.format_exc())
+        logger.debug(traceback.format_exc())
         raise tmt.utils.ConvertError("Couldn't initialize the Bugzilla client.") from exc
 
     if not bz_instance.logged_in:
@@ -454,12 +447,14 @@ def get_bz_instance() -> BugzillaInstance:
     return bz_instance
 
 
-def bz_set_coverage(bug_ids: list[int], case_id: str, tracker_id: int) -> None:
+def bz_set_coverage(
+    bug_ids: list[int], case_id: str, tracker_id: int, logger: tmt.log.Logger
+) -> None:
     """
     Set coverage in Bugzilla
     """
 
-    bz_instance = get_bz_instance()
+    bz_instance = get_bz_instance(logger)
 
     overall_pass = True
     no_email = 1  # Do not send emails about the change
@@ -484,8 +479,8 @@ def bz_set_coverage(bug_ids: list[int], case_id: str, tracker_id: int) -> None:
                 # TODO: Fix missing overall_result = False, breaks tests
                 # if bug used for testing is not changed
                 # BZ#1925518 can't have qe_test_coverage flag
-                log.debug(f"Update flag failed: {err}")
-                echo(style(f"Failed to set qe_test_coverage+ flag for BZ#{bug_id}", fg='red'))
+                logger.debug(f"Update flag failed: {err}")
+                logger.print(f"Failed to set qe_test_coverage+ flag for BZ#{bug_id}", color='red')
         # Process external tracker - should succeed
         current = {
             b['ext_bz_bug_id'] for b in bug['external_bugs'] if b['ext_bz_id'] == tracker_id
@@ -505,17 +500,15 @@ def bz_set_coverage(bug_ids: list[int], case_id: str, tracker_id: int) -> None:
             try:
                 bz_instance._proxy.ExternalBugs.add_external_bug(query)
             except Exception as err:
-                log.debug(f"Link case failed: {err}")
-                echo(style(f"Failed to link to BZ#{bug_id}", fg='red'))
+                logger.debug(f"Link case failed: {err}")
+                logger.print(f"Failed to link to BZ#{bug_id}", color='red')
                 overall_pass = False
     if not overall_pass:
         raise tmt.utils.ConvertError("Failed to link the case to bugs.")
 
-    echo(
-        style(
-            "Linked to Bugzilla: {}.".format(" ".join([f"BZ#{bz_id}" for bz_id in bug_ids])),
-            fg='magenta',
-        )
+    logger.print(
+        "Linked to Bugzilla: {}.".format(" ".join([f"BZ#{bz_id}" for bz_id in bug_ids])),
+        color='magenta',
     )
 
 

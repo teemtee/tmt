@@ -35,7 +35,6 @@ from typing import (
 import click
 import fmf.context
 import fmf.utils
-from click import echo
 from click.core import ParameterSource
 
 import tmt.export
@@ -2247,7 +2246,7 @@ class BasePlugin(
         if self.data.is_bare and not self.verbosity_level:
             return
         # Step name (and optional summary)
-        echo(
+        self.print(
             tmt.utils.format(
                 self.step.name, self.get('summary') or '', key_color='blue', value_color='blue'
             )
@@ -2289,7 +2288,7 @@ class BasePlugin(
             # if value == self.data.default(key):
             #     return
 
-            echo(tmt.utils.format(key_to_option(key), value))
+            self.print(tmt.utils.format(key_to_option(key), value))
 
         # First, follow the order preferred by step data, but emit only the keys
         # that are allowed. Each emitted key would be removed so we wouldn't

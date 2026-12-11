@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING, Any, ClassVar, Optional, Union, cast
 import fmf
 import fmf.context
 import fmf.utils
-from click import echo
 from fmf.utils import listed  # pyright: ignore[reportUnknownVariableType]
 from ruamel.yaml.error import MarkedYAMLError
 
@@ -841,18 +840,16 @@ class Plan(
         return to_yaml(content)
 
     @staticmethod
-    def overview(tree: Tree) -> None:
+    def overview(tree: Tree, logger: tmt.log.Logger) -> None:
         """
         Show overview of available plans
         """
         plans = [style(str(plan), fg='red') for plan in tree.plans()]
-        echo(
-            style(
-                'Found {}{}{}.'.format(
-                    listed(plans, 'plan'), ': ' if plans else '', listed(plans, max=12)
-                ),
-                fg='blue',
-            )
+        logger.print(
+            'Found {}{}{}.'.format(
+                listed(plans, 'plan'), ': ' if plans else '', listed(plans, max=12)
+            ),
+            color='blue',
         )
 
     @staticmethod
@@ -973,11 +970,11 @@ class Plan(
         # Summary, description and contact first
         self.ls(summary=True)
         if self.description:
-            echo(tmt.utils.format('description', self.description, key_color='green'))
+            self.print(tmt.utils.format('description', self.description, key_color='green'))
         if self.author:
-            echo(tmt.utils.format('author', self.author, key_color='green'))
+            self.print(tmt.utils.format('author', self.author, key_color='green'))
         if self.contact:
-            echo(tmt.utils.format('contact', self.contact, key_color='green'))
+            self.print(tmt.utils.format('contact', self.contact, key_color='green'))
 
         # Individual step details
         for step in self.steps(enabled_only=False):
@@ -985,9 +982,9 @@ class Plan(
 
         # Environment and context
         if self.environment:
-            echo(tmt.utils.format('environment', self.environment, key_color='blue'))
+            self.print(tmt.utils.format('environment', self.environment, key_color='blue'))
         if self.fmf_context:
-            echo(
+            self.print(
                 tmt.utils.format(
                     'context',
                     self.fmf_context,
@@ -997,19 +994,19 @@ class Plan(
             )
 
         # The rest
-        echo(tmt.utils.format('enabled', self.enabled, key_color='cyan'))
+        self.print(tmt.utils.format('enabled', self.enabled, key_color='cyan'))
         if self.order != DEFAULT_ORDER:
-            echo(tmt.utils.format('order', self.order, key_color='cyan'))
+            self.print(tmt.utils.format('order', self.order, key_color='cyan'))
         if self.id:
-            echo(tmt.utils.format('id', self.id, key_color='cyan'))
+            self.print(tmt.utils.format('id', self.id, key_color='cyan'))
         if self.tag:
-            echo(tmt.utils.format('tag', self.tag, key_color='cyan'))
+            self.print(tmt.utils.format('tag', self.tag, key_color='cyan'))
         if self.tier:
-            echo(tmt.utils.format('tier', self.tier, key_color='cyan'))
+            self.print(tmt.utils.format('tier', self.tier, key_color='cyan'))
         if self.link is not None:
-            self.link.show()
+            self.link.show(logger=self._logger)
         if self.ansible:
-            echo(tmt.utils.format('ansible', self.ansible.to_spec(), key_color='cyan'))
+            self.print(tmt.utils.format('ansible', self.ansible.to_spec(), key_color='cyan'))
         if self.verbosity_level:
             self._show_additional_keys()
 
@@ -1019,10 +1016,10 @@ class Plan(
             # current plan in shallow mode when no plans are fetched.
 
             def _show_imported(reference: RemotePlanReference) -> None:
-                echo(tmt.utils.format('import', '', key_color='blue'))
+                self.print(tmt.utils.format('import', '', key_color='blue'))
 
                 for key, value in reference.items():
-                    echo(tmt.utils.format(key, value, key_color='green'))
+                    self.print(tmt.utils.format(key, value, key_color='green'))
 
             if self._original_plan is not None:
                 for reference in self._original_plan._imported_plan_references:

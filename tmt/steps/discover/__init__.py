@@ -5,7 +5,6 @@ from collections import defaultdict
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any, Literal, Optional, TypeVar, cast
 
-import click
 from fmf.utils import listed
 
 import tmt
@@ -995,7 +994,7 @@ class Discover(tmt.steps.Step):
         for test_origin in self.tests():
             test_origin.test.serial_number = self.plan.draw_test_serial_number(test_origin.test)
 
-        # Show fmf identifiers for tests discovered in plan
+        # Just show fmf identifiers for tests discovered in plan and exit
         # TODO: This part should go into the 'fmf.py' module
         if self.opt('fmf_id'):
             if self.tests(enabled=True):
@@ -1017,7 +1016,7 @@ class Discover(tmt.steps.Step):
 
                     export_fmf_ids.append(tmt.utils.to_yaml(exported, start=True))
 
-                click.echo(''.join(export_fmf_ids), nl=False)
+                self.print(''.join(export_fmf_ids), nl=False)
             return
 
         if self.should_run_again and tmt.base.core.Test._opt('failed_only'):
