@@ -1,0 +1,5 @@
+description: |
+  The ``adjust`` rules of tests defined inline via the
+  :ref:`/plugins/discover/shell` plugin are now evaluated against the
+  current fmf context. Previously such rules were accepted but ignored,
+  so a test disabled by an ``adjust`` rule still got executed.
