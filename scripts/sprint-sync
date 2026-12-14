@@ -83,8 +83,8 @@ class SyncItem:
         self.decision = decision
         self.summary = re.sub(r'^\[teemtee/[^\]]*\]\s*', '', summary)
         self.url = url
-        self.duplicates = duplicates
-        self.notes = notes
+        self.duplicates = duplicates or []
+        self.notes = notes or []
 
     def show(self) -> None:
         """
@@ -343,8 +343,8 @@ class SprintSync:
         self.matched: set[str] = set()
 
         # Scheduled changes, applied at the very end
-        self.to_set: list[Issue] = []
-        self.to_clear: list[Issue] = []
+        self.to_set_planned: list[Issue] = []
+        self.to_clear_planned: list[Issue] = []
         self.to_backlog: list[Issue] = []
         self.to_sprint: list[Issue] = []
 
@@ -362,7 +362,7 @@ class SprintSync:
             if sprint.state in ("active", "future") and sprint.id != self.sprint_id
         ]
 
-    def schedule(
+    def process_jira_issue(
         self,
         issue: Issue,
         url: Optional[str],
@@ -385,77 +385,77 @@ class SprintSync:
 
         :param issue: the Jira issue.
         :param url: url of the upstream item the issue is linked to.
-        :param in_sprint: whether the issue is in the selected sprint.
+        :param in_sprint: whether the issue is currently in the selected Jira sprint.
         :param duplicates: keys of other issues linked to the same item.
         """
-        summary = issue.fields.summary
 
         if not url:
             # No upstream link, we cannot tell what GitHub wants for
             # this issue. Leave it where it is, nothing is changed.
-            SyncItem(issue.key, "lost", summary, notes=["left untouched"]).show()
+            SyncItem(issue.key, "lost", issue.fields.summary, notes=["left untouched"]).show()
             return
 
-        # Target state. The first issue matched to an url wins, any
-        # later issue with the same url is a duplicate, it shouldn't
-        # be in the sprint nor in proposed.
         if url in self.matched:
+            # This issue has already been matched to a GitHub item
+            # and is therefore duplicate. It should not be in
+            # the sprint nor in proposed.
             want_sprint = False
             want_planned = False
         else:
+            # This issue has not been matched to a GitHub item yet,
+            # Determine the target state based on where GitHub has
+            # the matching item.
             self.matched.add(url)
             want_sprint = url in self.gh_sprint_by_url
             want_planned = want_sprint or url in self.gh_proposed_by_url
 
-        # Current state. Foreign sprints are the active or future
-        # sprints other than the selected one.
         foreign = self.other_sprints(issue)
         planned = self.is_planned(issue)
 
-        # The differences, these are the changes to schedule.
         enter_sprint = want_sprint and not in_sprint
         leave_sprint = not want_sprint and (in_sprint or bool(foreign))
-        set_planned = want_planned and not planned
-        clear_planned = planned and not want_planned
 
-        notes: list[str] = []
-        if enter_sprint:
-            self.to_sprint.append(issue)
-            notes.append("add to sprint")
-        if leave_sprint:
-            self.to_backlog.append(issue)
-            if foreign and not in_sprint:
-                notes.append(f"move from sprint {', '.join(foreign)} to backlog")
-            else:
-                notes.append("move to backlog")
-        if set_planned:
-            self.to_set.append(issue)
-            notes.append(f"set {JIRA_PLANNED_FIELD}")
-        if clear_planned:
-            self.to_clear.append(issue)
-            notes.append(f"clear {JIRA_PLANNED_FIELD}")
+        sync_item = SyncItem(issue.key, "", issue.fields.summary, url, duplicates, notes=[])
+
         if enter_sprint and foreign:
-            notes.append(f"move from sprint {', '.join(foreign)}")
-
-        if enter_sprint:
-            decision = "add "
-        elif leave_sprint or clear_planned:
-            decision = "drop"
+            sync_item.decision = "add "
+            sync_item.notes = ["add to sprint", f"move from sprint {', '.join(foreign)}"]
+            self.to_sprint.append(issue)
+        elif enter_sprint:
+            sync_item.decision = "add "
+            sync_item.notes = ["add to sprint"]
+            self.to_sprint.append(issue)
+        elif leave_sprint and foreign:
+            sync_item.decision = "drop"
+            sync_item.notes = ["move to backlog", f"move from sprint {', '.join(foreign)}"]
+            self.to_backlog.append(issue)
+        elif leave_sprint:
+            sync_item.decision = "drop"
+            sync_item.notes = ["move to backlog"]
+            self.to_backlog.append(issue)
         else:
-            decision = "keep"
+            sync_item.decision = "keep"
 
-        SyncItem(issue.key, decision, summary, url, duplicates, notes).show()
+        if want_planned and not planned:
+            self.to_set_planned.append(issue)
+            sync_item.notes.append(f"set {JIRA_PLANNED_FIELD}")
+        elif planned and not want_planned:
+            sync_item.decision = "drop"
+            sync_item.notes.append(f"clear {JIRA_PLANNED_FIELD}")
+            self.to_clear_planned.append(issue)
 
-    def schedule_missing(self, url: str) -> None:
+        sync_item.show()
+
+    def process_missing(self, url: str) -> None:
         """
-        Find the Jira issue for a single GitHub item and schedule it
+        Find the Jira issue for a single GitHub item and process it
 
         We start with a GitHub item. Its url was not matched in phases
         1 and 2, so no issue in the Jira sprint or in the proposed
         backlog is linked to it. The Jira issue, if there is any, is
         therefore in the regular backlog (not marked as planned), in
         another sprint, or already done. We look it up by the upstream
-        link and then schedule it like any other issue.
+        link and then process it like any other issue.
         """
 
         github_item = self.gh_items_by_url[url]
@@ -471,7 +471,7 @@ class SprintSync:
         # same upstream item are reported as duplicates. The issue is
         # not in the selected sprint, otherwise phase 1 would match it.
         duplicates = [duplicate.key for duplicate in jira_issues[1:]] or None
-        self.schedule(jira_issues[0], url, in_sprint=False, duplicates=duplicates)
+        self.process_jira_issue(jira_issues[0], url, in_sprint=False, duplicates=duplicates)
 
     def apply(self) -> None:
         """
@@ -487,13 +487,13 @@ class SprintSync:
 
         click.echo("Applying changes...")
 
-        for issue in self.to_set:
+        for issue in self.to_set_planned:
             issue.update(fields={self.planned_field: {"value": JIRA_PLANNED_VALUE}})
         for keys in chunked_keys(self.to_backlog):
             self.jira.move_to_backlog(keys)
         for keys in chunked_keys(self.to_sprint):
             self.jira.add_issues_to_sprint(self.sprint_id, keys)
-        for issue in self.to_clear:
+        for issue in self.to_clear_planned:
             issue.update(fields={self.planned_field: None})
 
     def run(self) -> None:
@@ -504,17 +504,17 @@ class SprintSync:
         # Phase 1: for each issue in the Jira sprint, decide where it
         # should be based on where GitHub has the matching item
         for issue in sprint_issues:
-            self.schedule(issue, get_upstream_url(self.jira, issue), in_sprint=True)
+            self.process_jira_issue(issue, get_upstream_url(self.jira, issue), in_sprint=True)
 
         # Phase 2: for each proposed issue in the Jira backlog, decide
         # where it should be based on where GitHub has the matching item
         for issue in backlog_issues:
-            self.schedule(issue, get_upstream_url(self.jira, issue), in_sprint=False)
+            self.process_jira_issue(issue, get_upstream_url(self.jira, issue), in_sprint=False)
 
         # Phase 3: for each GitHub item not matched in phases 1 and 2,
         # find the Jira issue and decide where it should be
         for url in sorted(self.gh_items_by_url.keys() - self.matched):
-            self.schedule_missing(url)
+            self.process_missing(url)
 
         # Phase 4: apply the scheduled changes
         self.apply()
