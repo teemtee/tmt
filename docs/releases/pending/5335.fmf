@@ -1,0 +1,5 @@
+description: |
+    The :ref:`guide` now includes a new :ref:`common-options`
+    section which explains :ref:`verbosity` and :ref:`debugging`
+    as general concepts with examples, together with the existing
+    :ref:`dry-mode` documentation.
