@@ -3,9 +3,8 @@
 Common Options
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-There are several options which are supported across multiple tmt
-commands. This section describes their general use with a couple
-of examples.
+This section covers options which are supported across multiple
+tmt commands such as selecting the verbosity and debug levels.
 
 
 .. _verbosity:
@@ -14,10 +13,9 @@ Verbosity
 ------------------------------------------------------------------
 
 By default tmt commands output only the essential information, for
-example ``tmt test show`` displays only keys defined by the
-specification:
+example ``tmt test show`` displays only non-empty test keys:
 
-.. code-block:: shell
+.. code-block:: console
 
     $ tmt test show /tests/execute/duration
 
@@ -43,7 +41,7 @@ In order to show additional information such as the list of source
 files from which the test metadata are gathered, use ``-v`` or
 ``--verbose``:
 
-.. code-block:: shell
+.. code-block:: console
 
     $ tmt test show -v /tests/execute/duration
 
@@ -69,7 +67,7 @@ about the test execution progress. Let's have a look at how the
 
 By default only the name of the currently executed test is shown:
 
-.. code-block:: shell
+.. code-block:: console
 
     $ tmt run
 
@@ -80,9 +78,10 @@ By default only the name of the currently executed test is shown:
         summary: 2 tests executed
 
 With level 1 verbosity each test is listed with the result and
-execution time:
+execution time. Note that the indentation is not tied with the
+respective verbosity level.
 
-.. code-block:: shell
+.. code-block:: console
 
     $ tmt run -v
 
@@ -98,7 +97,7 @@ execution time:
 On level 2 the test summary, executed commands and duration
 deadlines are shown as well:
 
-.. code-block:: shell
+.. code-block:: console
 
     $ tmt run -vv
 
@@ -120,7 +119,7 @@ deadlines are shown as well:
 And with the full verbosity, the complete test output is included
 as well prefixed with ``stdout`` or ``stderr`` respectively:
 
-.. code-block:: shell
+.. code-block:: console
 
     $ tmt run -vvv
 
@@ -142,6 +141,15 @@ as well prefixed with ``stdout`` or ``stderr`` respectively:
                 00:00:00 fail /test/bye (on provision-fedora) [2/2]
         summary: 2 tests executed
 
+In addition to setting the log level for the whole run it is also
+possible to raise verbosity for selected steps only. For example,
+when interested in detailed progress of the package installation,
+raise verbosity of the ``prepare`` step in this way:
+
+.. code-block:: console
+
+    $ tmt run --all prepare -vvv
+
 See :ref:`verbosity-levels` for detailed description of individual
 levels.
 
@@ -151,14 +159,25 @@ levels.
 Debugging
 ------------------------------------------------------------------
 
-The debugging functionality is primarily focused on tmt
-contributors. But when something does not work as expected and the
-culprit is not obvious from the verbose output, it might be useful
-even for a regular user to check what is happening under the hood.
-For this tmt provides three :ref:`debug-levels` which allow
-selecting the appropriate level of detail. Use :ref:`log-topics`
-to enable additional messages related to a specific area. See
-the :ref:`logging` section to learn more details.
+The debugging features are primarily intended for tmt developers.
+But when something does not work as expected and the culprit is
+not obvious from the regular output, it might be useful even for a
+regular user to check what is happening under the hood.
+
+In order to enable debugging logs use the ``-d`` or ``--debug``
+options, or set the ``TMT_DEBUG`` environment variable to the
+desired level. Additional messages related to specific areas can
+be enabled using :ref:`log-topics`.
+
+A common way to investigate problems during test execution is to
+enable the highest level for both verbosity and debugging:
+
+.. code-block:: console
+
+    $ tmt run -vvv -ddd
+
+See :ref:`debug-levels` for detailed description of individual
+levels.
 
 
 .. _log-topics:
