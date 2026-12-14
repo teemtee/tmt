@@ -340,7 +340,7 @@ class SprintSync:
         # Upstream urls already matched to a Jira issue. Phases 1 and 2
         # add the urls they find in Jira, GitHub items which are left
         # unmatched after them are looked up in phase 3.
-        self.matched: set[str] = set()
+        self.matched_github_urls: set[str] = set()
 
         # Scheduled changes, applied at the very end
         self.to_set_planned: list[Issue] = []
@@ -366,7 +366,7 @@ class SprintSync:
         self,
         issue: Issue,
         url: Optional[str],
-        in_sprint: bool,
+        was_in_sprint: bool,
         duplicates: Optional[list[str]] = None,
     ) -> None:
         """
@@ -385,7 +385,8 @@ class SprintSync:
 
         :param issue: the Jira issue.
         :param url: url of the upstream item the issue is linked to.
-        :param in_sprint: whether the issue is currently in the selected Jira sprint.
+        :param was_in_sprint: whether the issue was fetched from the
+            selected Jira sprint.
         :param duplicates: keys of other issues linked to the same item.
         """
 
@@ -395,7 +396,7 @@ class SprintSync:
             SyncItem(issue.key, "lost", issue.fields.summary, notes=["left untouched"]).show()
             return
 
-        if url in self.matched:
+        if url in self.matched_github_urls:
             # This issue has already been matched to a GitHub item
             # and is therefore duplicate. It should not be in
             # the sprint nor in proposed.
@@ -405,41 +406,61 @@ class SprintSync:
             # This issue has not been matched to a GitHub item yet,
             # Determine the target state based on where GitHub has
             # the matching item.
-            self.matched.add(url)
+            self.matched_github_urls.add(url)
             want_sprint = url in self.gh_sprint_by_url
             want_planned = want_sprint or url in self.gh_proposed_by_url
 
         foreign = self.other_sprints(issue)
         planned = self.is_planned(issue)
 
-        enter_sprint = want_sprint and not in_sprint
-        leave_sprint = not want_sprint and (in_sprint or bool(foreign))
+        add_to_sprint = want_sprint and not was_in_sprint
+        drop_from_sprint = not want_sprint and (was_in_sprint or bool(foreign))
 
         sync_item = SyncItem(issue.key, "", issue.fields.summary, url, duplicates, notes=[])
 
-        if enter_sprint and foreign:
+        if add_to_sprint and foreign:
+            # GitHub has this issue in the selected sprint, but the issue
+            # is in a different Jira sprint. Add it to the selected sprint.
             sync_item.decision = "add "
             sync_item.notes = ["add to sprint", f"move from sprint {', '.join(foreign)}"]
             self.to_sprint.append(issue)
-        elif enter_sprint:
+        elif add_to_sprint:
+            # GitHub has this issue in the selected sprint, but the issue
+            # is in the Jira backlog. Add it to the sprint.
             sync_item.decision = "add "
             sync_item.notes = ["add to sprint"]
             self.to_sprint.append(issue)
-        elif leave_sprint and foreign:
+        elif drop_from_sprint and foreign:
+            # GitHub does not have this issue in the sprint, but the issue
+            # is in a different Jira sprint. Move it to the backlog.
             sync_item.decision = "drop"
             sync_item.notes = ["move to backlog", f"move from sprint {', '.join(foreign)}"]
             self.to_backlog.append(issue)
-        elif leave_sprint:
+        elif drop_from_sprint:
+            # GitHub does not have this issue in the sprint, but the issue
+            # is in the selected Jira sprint. Move it to the backlog.
             sync_item.decision = "drop"
             sync_item.notes = ["move to backlog"]
             self.to_backlog.append(issue)
         else:
+            # The issue is already where GitHub wants it, in the Jira
+            # sprint or in the Jira backlog. There is nothing to move,
+            # only the planned mark (``AssignedTeam`` field) can change.
             sync_item.decision = "keep"
 
         if want_planned and not planned:
+            # GitHub has this issue in the sprint or in proposed, but the
+            # issue is not marked as planned in Jira. Set the field.
+            # The decision made above stays, it can be 'add', 'drop' or 'keep'.
             self.to_set_planned.append(issue)
             sync_item.notes.append(f"set {JIRA_PLANNED_FIELD}")
         elif planned and not want_planned:
+            # GitHub has this issue neither in the sprint nor in proposed
+            # (or it is a duplicate of an already matched issue), but the
+            # issue is marked as planned in Jira. Clear the field to make it
+            # a regular backlog item. It replaces 'keep' for proposed issues
+            # which stay in the Jira backlog, and it keeps 'drop' for issues
+            # moved from the Jira sprint to the backlog. It never replaces 'add'.
             sync_item.decision = "drop"
             sync_item.notes.append(f"clear {JIRA_PLANNED_FIELD}")
             self.to_clear_planned.append(issue)
@@ -471,7 +492,7 @@ class SprintSync:
         # same upstream item are reported as duplicates. The issue is
         # not in the selected sprint, otherwise phase 1 would match it.
         duplicates = [duplicate.key for duplicate in jira_issues[1:]] or None
-        self.process_jira_issue(jira_issues[0], url, in_sprint=False, duplicates=duplicates)
+        self.process_jira_issue(jira_issues[0], url, was_in_sprint=False, duplicates=duplicates)
 
     def apply(self) -> None:
         """
@@ -504,16 +525,16 @@ class SprintSync:
         # Phase 1: for each issue in the Jira sprint, decide where it
         # should be based on where GitHub has the matching item
         for issue in sprint_issues:
-            self.process_jira_issue(issue, get_upstream_url(self.jira, issue), in_sprint=True)
+            self.process_jira_issue(issue, get_upstream_url(self.jira, issue), was_in_sprint=True)
 
         # Phase 2: for each proposed issue in the Jira backlog, decide
         # where it should be based on where GitHub has the matching item
         for issue in backlog_issues:
-            self.process_jira_issue(issue, get_upstream_url(self.jira, issue), in_sprint=False)
+            self.process_jira_issue(issue, get_upstream_url(self.jira, issue), was_in_sprint=False)
 
         # Phase 3: for each GitHub item not matched in phases 1 and 2,
         # find the Jira issue and decide where it should be
-        for url in sorted(self.gh_items_by_url.keys() - self.matched):
+        for url in sorted(self.gh_items_by_url.keys() - self.matched_github_urls):
             self.process_missing(url)
 
         # Phase 4: apply the scheduled changes
