@@ -777,28 +777,30 @@ level 3: internal plumbing
     process termination, key normalization and similar
 
 
-.. _log-topics:
+.. _log-topics-guidelines:
 
 Log Topics
 ------------------------------------------------------------------
 
-In addition to levels, debug messages can be tagged with a
-**topic** to group related diagnostics across the codebase. Users
-can selectively enable topics with the ``--log-topic`` option
-without raising the overall debug level:
+In addition to levels, verbose and debug messages can be tagged
+with a **topic** to group related diagnostics across the codebase.
+Users can selectively enable topics with the ``--log-topic``
+option. The verbosity or debug level still has to be high enough
+for the message to be shown:
 
 .. code-block:: shell
 
-    tmt run --log-topic=key-normalization
-    tmt run --log-topic=adjust-decisions --log-topic=command-events
+    tmt run -ddd --log-topic=key-normalization
+    tmt run -vvv -ddd --log-topic=adjust-decisions --log-topic=command-events
 
 Messages tagged with a topic are hidden by default and only shown
-when the topic is explicitly enabled. When adding new debug
-messages that belong to a specific subsystem, use the ``topic``
-parameter:
+when the topic is explicitly enabled. When adding new verbose or
+debug messages that belong to a specific subsystem, use the
+``topic`` parameter:
 
 .. code-block:: python
 
+    self.info('key', value, level=3, topic=tmt.log.Topic.ADJUST_DECISIONS)
     self.debug('key', value, level=3, topic=tmt.log.Topic.KEY_NORMALIZATION)
 
 See the :py:class:`tmt.log.Topic` class for the list of available

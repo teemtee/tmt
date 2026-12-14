@@ -156,9 +156,88 @@ contributors. But when something does not work as expected and the
 culprit is not obvious from the verbose output, it might be useful
 even for a regular user to check what is happening under the hood.
 For this tmt provides three :ref:`debug-levels` which allow
-selecting the appropriate level of detail and :ref:`log-topics`
-which allow filtering debug messages based on the target area. See
+selecting the appropriate level of detail. Use :ref:`log-topics`
+to enable additional messages related to a specific area. See
 the :ref:`logging` section to learn more details.
+
+
+.. _log-topics:
+
+Log Topics
+------------------------------------------------------------------
+
+While the verbosity and debug levels control *how much* detail is
+shown, log topics allow to select *which area* should be covered
+in more detail. Some messages are useful only when investigating
+a particular problem, for example how ``adjust`` rules were
+evaluated or which changes were made by a policy. Showing them
+at any verbosity or debug level would clutter the output for
+everyone, so they are assigned a topic and hidden by default.
+
+Log topics are opt-in. A message assigned to a topic is shown only
+when both of the following conditions are met:
+
+* the topic is enabled using the ``--log-topic`` option or the
+  ``TMT_LOG_TOPIC`` environment variable
+* the current verbosity or debug level is high enough for the
+  message
+
+Topics cover both :ref:`verbosity` and :ref:`debugging` messages.
+Enabling a topic never hides any other output, messages which do
+not belong to any topic are shown as usual.
+
+For example, decisions about ``adjust`` rules are verbose messages
+of level 3. In order to see them, enable the topic and raise the
+verbosity as well:
+
+.. code-block:: console
+
+    $ tmt -vvv --log-topic adjust-decisions -c distro=fedora test show
+
+    Adjust rule applied to '/test':
+        when: distro == fedora
+        enabled: false
+    Adjust rule skipped on '/test':
+        when: arch == s390x
+        tier: 2
+    Adjust rule not applied to '/test':
+        when: distro == rhel
+        tier: 1
+    /test
+                 summary Basic sanity
+                    test ./test.sh
+                         ...
+
+Policy changes are logged on the default level, so enabling the
+topic is enough to see how a policy modified the metadata:
+
+.. code-block:: console
+
+    $ tmt --log-topic policy test export --policy-file policy.yaml .
+
+    Apply tmt policy 'policy.yaml' to tests.
+        Modified '/test':
+            - environment: {}
+
+            + environment:
+            +   FOO: bar
+
+            Field value source changed from default to policy
+
+Multiple topics can be enabled by repeating the option, or by
+providing a space-separated list in the environment variable:
+
+.. code-block:: console
+
+    $ tmt run --log-topic adjust-decisions --log-topic policy ...
+    $ TMT_LOG_TOPIC="adjust-decisions policy" tmt run ...
+
+See the :py:class:`tmt.log.Topic` class for the list of available
+topics. The list is expected to grow. The intent is to keep the
+verbosity and debug levels concise by moving large or specialized
+output, such as the complete environment passed to each executed
+command, or the output of commands which are not tests, under
+dedicated topics which can be enabled on demand.
 
 
 .. _dry-mode:
