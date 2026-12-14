@@ -728,6 +728,8 @@ parameter and automatically set the ``key`` to ``warn`` or
 ``fail``.
 
 
+.. _verbosity-levels:
+
 Verbosity Levels
 ------------------------------------------------------------------
 
@@ -753,6 +755,8 @@ level 3: full output
     constructed input, queued/executed tasks
 
 
+.. _debug-levels:
+
 Debug Levels
 ------------------------------------------------------------------
 
@@ -772,6 +776,8 @@ level 3: internal plumbing
     the low-level implementation details such as workdir handling,
     process termination, key normalization and similar
 
+
+.. _log-topics:
 
 Log Topics
 ------------------------------------------------------------------

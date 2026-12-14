@@ -4,8 +4,161 @@ Common Options
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 There are several options which are supported across multiple tmt
-commands. This sections describes their general use with a couple
-examples.
+commands. This section describes their general use with a couple
+of examples.
+
+
+.. _verbosity:
+
+Verbosity
+------------------------------------------------------------------
+
+By default tmt commands output only the essential information, for
+example ``tmt test show`` displays only keys defined by the
+specification:
+
+.. code-block:: shell
+
+    $ tmt test show /tests/execute/duration
+
+    /tests/execute/duration
+                 summary Verify that the test duration is correctly handled
+                 contact Petr Šplíchal <psplicha@redhat.com>
+                    test ./test.sh
+                    path /tests/execute/duration
+               framework beakerlib
+                  manual false
+                     tty false
+                 require 'tmt+all' and 'tmt+provision-container'
+             environment TMT_FEELING_SAFE: 1
+                duration 30m
+                 enabled true
+                  result respect
+       restart_max_count 1
+     restart_with_reboot false
+                     tag 'provision-container' and 'provision-virtual'
+                    tier 3
+
+In order to show additional information such as the list of source
+files from which the test metadata are gathered, use ``-v`` or
+``--verbose``:
+
+.. code-block:: shell
+
+    $ tmt test show -v /tests/execute/duration
+
+    /tests/execute/duration
+                 summary Verify that the test duration is correctly handled
+                 contact Petr Šplíchal <psplicha@redhat.com>
+                       ...
+                     tag 'provision-container' and 'provision-virtual'
+                    tier 3
+                 sources /home/user/teemtee/tmt/tests/main.fmf
+                         /home/user/teemtee/tmt/tests/execute/main.fmf
+                         /home/user/teemtee/tmt/tests/execute/duration/main.fmf
+                  fmf-id url: https://github.com/teemtee/tmt.git
+                         ref: psss-docs-verbosity
+                         name: /tests/execute/duration
+                     web https://github.com/teemtee/tmt/tree/psss-docs-verbosity/tests/execute/duration/main.fmf
+
+Some commands provide more verbosity levels. For example the ``tmt
+run`` command provides three verbosity levels in addition to the
+default output so that users can pick the right amount of detail
+about the test execution progress. Let's have a look at how the
+``execute`` step looks under different verbosity levels:
+
+By default only the name of the currently executed test is shown:
+
+.. code-block:: shell
+
+    $ tmt run
+
+    execute
+        execute task #1: discover-greetings on provision-fedora
+        how: tmt
+        progress: /test/hi [1/2]
+        summary: 2 tests executed
+
+With level 1 verbosity each test is listed with the result and
+execution time:
+
+.. code-block:: shell
+
+    $ tmt run -v
+
+    execute
+        execute task #1: discover-greetings on provision-fedora
+        how: tmt
+        ignore-duration: false
+        exit-first: false
+            00:00:00 pass /test/hi (on provision-fedora) [1/2]
+            00:00:00 fail /test/bye (on provision-fedora) [2/2]
+        summary: 2 tests executed
+
+On level 2 the test summary, executed commands and duration
+deadlines are shown as well:
+
+.. code-block:: shell
+
+    $ tmt run -vv
+
+    execute
+        execute task #1: discover-greetings on provision-fedora
+        how: tmt
+        ignore-duration: false
+        exit-first: false
+            test: Say hi
+                duration deadline: 300 seconds, at 10:01:37 2026-12-14 UTC
+                cmd: echo hi
+                00:00:00 pass /test/hi (on provision-fedora) [1/2]
+            test: Say bye
+                duration deadline: 300 seconds, at 10:01:38 2026-12-14 UTC
+                cmd: echo bye && exit 1
+                00:00:00 fail /test/bye (on provision-fedora) [2/2]
+        summary: 2 tests executed
+
+And with the full verbosity, the complete test output is included
+as well prefixed with ``stdout`` or ``stderr`` respectively:
+
+.. code-block:: shell
+
+    $ tmt run -vvv
+
+    execute
+        execute task #1: discover-greetings on provision-fedora
+        how: tmt
+        order: 50
+        ignore-duration: false
+        exit-first: false
+            test: Say hi
+                duration deadline: 300 seconds, at 10:02:01 2026-12-14 UTC
+                cmd: echo hi
+                stdout: hi
+                00:00:00 pass /test/hi (on provision-fedora) [1/2]
+            test: Say bye
+                duration deadline: 300 seconds, at 10:02:02 2026-12-14 UTC
+                cmd: echo bye && exit 1
+                stdout: bye
+                00:00:00 fail /test/bye (on provision-fedora) [2/2]
+        summary: 2 tests executed
+
+See :ref:`verbosity-levels` for detailed description of individual
+levels.
+
+
+.. _debugging:
+
+Debugging
+------------------------------------------------------------------
+
+The debugging functionality is primarily focused on tmt
+contributors. But when something does not work as expected and the
+culprit is not obvious from the verbose output, it might be useful
+even for a regular user to check what is happening under the hood.
+For this tmt provides three :ref:`debug-levels` which allow
+selecting the appropriate level of detail and :ref:`log-topics`
+which allow filtering debug messages based on the target area. See
+the :ref:`logging` section to learn more details.
 
 
 .. _dry-mode:

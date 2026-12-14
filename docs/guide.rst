@@ -1831,10 +1831,6 @@ plans and steps that have previously been started:
     prepare    /var/tmp/tmt/run-002
     done       /var/tmp/tmt/run-001
 
-
-Verbosity Levels
-------------------------------------------------------------------
-
 With no verbosity (the default), the status of whole runs is
 displayed as shown above. The last done step is shown as the run
 status (or 'done' if all enabled steps are completed). With more
