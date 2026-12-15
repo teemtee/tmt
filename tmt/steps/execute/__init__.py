@@ -978,12 +978,7 @@ class ExecutePlugin(tmt.steps.Plugin[ExecuteStepDataT, None]):
         # Use a consistent result as the base, similar to all other execute branches
         base_result = tmt.Result.from_test_invocation(
             invocation=invocation,
-            result=ResultOutcome.PASS,
-            interpret=False,
-        base_result = tmt.Result.from_test_invocation(
-            invocation=invocation,
             result=ResultOutcome.PENDING,
-            interpret=False,
         )
 
         custom_results = []
@@ -1026,10 +1021,10 @@ class ExecutePlugin(tmt.steps.Plugin[ExecuteStepDataT, None]):
             # directory. And the serial number correspondence in results.yaml
             # can be useful, for grouping results that belong to the same tests.
             #
-            # The serial number, guest info, test source and data location
-            # are therefore kept from the base result, while the fields below
-            # are taken from the partial result. Test IDs apply to all
-            # results, custom results may add their own.
+            # Only the fields below are taken from the partial result, the
+            # rest comes from the base result. Test IDs apply to all results,
+            # custom results may add their own. The web link of the test is
+            # used unless the custom result provides one.
             #
             # TODO: the partial result should get its own class, with just
             # the fields a test may provide, and a way to tell which of them
@@ -1040,25 +1035,17 @@ class ExecutePlugin(tmt.steps.Plugin[ExecuteStepDataT, None]):
                 result=partial_result.result,
                 note=partial_result.note,
                 log=partial_result.log,
-                start_time=partial_result.start_time,
-                end_time=partial_result.end_time,
-                duration=partial_result.duration,
-                context=partial_result.context,
                 ids={**base_result.ids, **partial_result.ids},
                 subresult=partial_result.subresult,
-                check=partial_result.check,
+                web_link=partial_result.web_link or base_result.web_link,
             )
 
-            # `replace()` runs `__post_init__()` which resets the original result
-            custom_result.original_result = partial_result.original_result
-
-            # For the result representing the test itself, set the important
-            # attributes to reflect the reality.
-            if custom_result.name == test.name:
-                custom_result.start_time = base_result.start_time
-                custom_result.end_time = base_result.end_time
-                custom_result.duration = base_result.duration
-                custom_result.context = base_result.context
+            # For the result representing the test itself, keep the timestamps
+            # observed by tmt, other results keep the reported ones.
+            if custom_result.name != test.name:
+                custom_result.start_time = partial_result.start_time
+                custom_result.end_time = partial_result.end_time
+                custom_result.duration = partial_result.duration
 
             custom_results.append(custom_result)
 

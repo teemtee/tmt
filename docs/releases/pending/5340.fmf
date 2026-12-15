@@ -1,6 +1,6 @@
 description: |
-    Results provided under the ``custom`` and ``restraint`` mode
-    compatibility mode, now carry the ``fmf-id``, ``web-link`` and
-    ``data-path`` keys of the test that produced them, and their ``ids``
-    include the IDs of the test. Previously tmt left these keys empty in
-    the ``results.yaml`` file of the execute step.
+    Results provided under the ``custom`` and ``restraint`` mode now
+    carry the ``fmf-id`` and ``data-path`` keys of the test that produced
+    them, and their ``ids`` include the IDs of the test. Results without
+    a ``web-link`` get the web link of the test. Previously tmt left
+    these keys empty in the ``results.yaml`` file of the execute step.

@@ -227,15 +227,19 @@ description: |
     The first ``log`` item is considered to be the "main" log, presented
     to the user by default.
 
-    The ``serial-number``, ``guest``, ``fmf-id``, ``web-link`` and
-    ``data-path`` keys, if present in the custom results file, will be
-    overwritten by tmt during their import after test completes. This
-    happens on purpose, to assure this vital information is correct.
+    When importing the custom results file after the test completes, tmt
+    considers only the ``name``, ``result``, ``note``, ``log``, ``ids``,
+    ``web-link``, ``subresult``, ``start-time``, ``end-time`` and
+    ``duration`` keys. All other keys, e.g. ``serial-number``, ``guest``,
+    ``fmf-id``, ``data-path``, ``context``, ``check`` or
+    ``original-result``, are set by tmt. This happens on purpose, to
+    assure this vital information is correct.
 
     The ``ids`` key of each custom result will be extended with the IDs
     of the original test, its :tmt:story:`/spec/core/id` and the
     ``extra-nitrate`` and ``extra-task`` keys. IDs provided by the custom
-    results file take precedence.
+    results file take precedence. Custom results without the ``web-link``
+    key get the web link of the original test.
 
     Similarly, the ``duration``, ``start-time`` and ``end-time`` keys, if
     present in the special custom result, representing the original test
@@ -243,10 +247,6 @@ description: |
     observed values. This also happens on purpose: while tmt cannot
     tell how long it took to produce various custom results, it is still
     able to report the duration of the whole test.
-
-    The same applies to ``context``, tmt will set this key for the
-    original test result in the custom result set to the value known
-    to tmt.
 
     The ``original-result`` key holds the outcome of a test, check or
     subresult as reported by the test, check or subresult itself, without
