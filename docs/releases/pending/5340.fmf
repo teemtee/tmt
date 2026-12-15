@@ -1,6 +1,5 @@
 description: |
-    Results imported from a custom ``results.yaml`` or ``results.json``
-    file, or reported by ``tmt-report-result`` in the restraint
+    Results provided under the ``custom`` and ``restraint`` mode
     compatibility mode, now carry the ``fmf-id``, ``web-link`` and
     ``data-path`` keys of the test that produced them, and their ``ids``
     include the IDs of the test. Previously tmt left these keys empty in
