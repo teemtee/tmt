@@ -264,12 +264,18 @@ dedicated topics which can be enabled on demand.
 Dry Mode
 ------------------------------------------------------------------
 
-Use the ``-n`` / ``--dry`` flag to enable dry mode. In this mode
-tmt reads and validates metadata, resolves configurations, and
-reports what it would do, but skips every action that modifies
-state: no guests are provisioned, no guest commands are executed,
-no results are submitted. It is a safe way to see which steps and
-phases would run without triggering any side effects.
+In dry mode, tmt reads and validates metadata, resolves
+configurations, and reports what it would do, but skips every
+action that modifies state: no guests are provisioned, no guest
+commands are executed, no results are submitted. It is a safe way
+to see which steps and phases would run without triggering any
+side effects.
+
+Use the ``-n`` or ``--dry`` options to enable dry mode:
+
+.. code-block:: console
+
+    $ tmt run --dry
 
 **What dry mode allows:**
 
