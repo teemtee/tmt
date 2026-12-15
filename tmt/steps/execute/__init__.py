@@ -975,11 +975,7 @@ class ExecutePlugin(tmt.steps.Plugin[ExecuteStepDataT, None]):
 
         test = invocation.test
 
-        # All results start as the result of the test itself, and then get
-        # updated with data provided by the partial result. Creating the
-        # base result involves git commands, do it once for all results.
-        # The custom results are not subject to the test result
-        # interpretation.
+        # Use a consistent result as the base, similar to all other execute branches
         base_result = tmt.Result.from_test_invocation(
             invocation=invocation,
             result=ResultOutcome.PASS,
