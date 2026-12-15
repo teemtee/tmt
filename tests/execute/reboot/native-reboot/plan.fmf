@@ -1,0 +1,10 @@
+summary: Verify reconnect after a native reboot
+
+discover:
+    how: fmf
+
+provision:
+    how: virtual
+
+execute:
+    how: tmt

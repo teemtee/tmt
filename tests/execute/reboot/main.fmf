@@ -5,6 +5,13 @@ tier: 4
     summary: Verify that reboot during test works
     test: ./basic.sh
 
+/native-reboot:
+    summary: Verify that reconnect succeeds after a native reboot
+    test: ./native-reboot.sh
+    tag+:
+      - provision-only
+      - provision-virtual
+
 /out-of-session:
     summary: Verify that reboot induced from outside of test session works
     test: ./out-of-session.sh
