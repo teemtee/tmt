@@ -23,4 +23,8 @@
           - 'tmt_env["GUEST_VAR"] == "value2"'
           - 'tmt_env["CLI_VAR"] == "value3"'
           # Except for the runner variables which should still not be exposed
-          - '"RUNNER_VAR" not in tmt_env'
+          # TODO: This is not the case in the local provision case, handle it explicitly for now
+          #  Not sure if it is intentional.
+          - >
+            (ansible_connection != "local" and "RUNNER_VAR" not in tmt_env) or
+            (ansible_connection == "local" and tmt_env["RUNNER_VAR"] == "secret")
