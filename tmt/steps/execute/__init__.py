@@ -980,6 +980,10 @@ class ExecutePlugin(tmt.steps.Plugin[ExecuteStepDataT, None]):
             invocation=invocation,
             result=ResultOutcome.PASS,
             interpret=False,
+        base_result = tmt.Result.from_test_invocation(
+            invocation=invocation,
+            result=ResultOutcome.PENDING,
+            interpret=False,
         )
 
         custom_results = []
