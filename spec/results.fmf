@@ -248,6 +248,10 @@ description: |
     tell how long it took to produce various custom results, it is still
     able to report the duration of the whole test.
 
+    Results of :tmt:story:`test checks </spec/tests/check>` are attached
+    only to the special custom result representing the original test
+    itself - ``name: /`` -, as the checks ran once for the whole test.
+
     The ``original-result`` key holds the outcome of a test, check or
     subresult as reported by the test, check or subresult itself, without
     any additional influence.

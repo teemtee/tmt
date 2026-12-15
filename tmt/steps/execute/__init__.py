@@ -1041,11 +1041,13 @@ class ExecutePlugin(tmt.steps.Plugin[ExecuteStepDataT, None]):
             )
 
             # For the result representing the test itself, keep the timestamps
-            # observed by tmt, other results keep the reported ones.
+            # observed by tmt, other results keep the reported ones. Test checks
+            # ran once for the whole test, attach them to its result only.
             if custom_result.name != test.name:
                 custom_result.start_time = partial_result.start_time
                 custom_result.end_time = partial_result.end_time
                 custom_result.duration = partial_result.duration
+                custom_result.check = []
 
             custom_results.append(custom_result)
 
