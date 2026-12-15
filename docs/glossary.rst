@@ -17,6 +17,46 @@ General
         :tmt:story:`/spec/tests/framework` key. See also the
         :ref:`test_framework` question for detailed explanation.
 
+Logging
+-------
+
+.. glossary::
+
+    logger
+        An instance of :py:class:`tmt.log.Logger`, tmt's wrapper around
+        Python's standard logger. It carries tmt-specific verbosity,
+        debugging, output and handler settings for messages emitted by
+        application components.
+
+    guest log
+        A file collected by a provision plugin about a guest and its
+        behaviour while a run is in progress. The files are stored on
+        the runner; the available logs and how they are collected depend
+        on the guest plugin and its backing infrastructure. See
+        :py:class:`tmt.guest.GuestLog`.
+
+    result log
+        A file referenced by a result through
+        :py:attr:`tmt.result.BaseResult.log`. It may point to the test's
+        ``output.txt``, a submitted file, or another file associated
+        with the result. Report plugins may display or upload result
+        logs.
+
+    report logs
+        tmt has no separate report-log object or result field. Report
+        plugins may create their own output files, such as HTML or JUnit
+        reports, and may display or upload :term:`result log` files. Use
+        the specific report artifact or result log name instead.
+        The :tmt:story:`/stories/features/report-log` feature lets a test
+        submit a file, which is a :term:`result log`.
+
+    failure log
+        A ``failures.yaml`` file attached to a result. It stores
+        extracted failure messages (or an empty list), separate from
+        full test output. It is a :term:`result log`. The
+        :py:attr:`tmt.result.BaseResult.failure_logs` property returns
+        matching paths for outcomes ``fail``, ``error``, and ``warn``.
+
 Machines
 --------
 
