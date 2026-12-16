@@ -77,9 +77,15 @@ adjust+:
         /9:
             environment+:
                 TEST_CONTAINER_IMAGES+: /9/upstream:latest
-    /ubuntu/22.04:
+    /ubuntu:
         environment+:
-            TEST_CONTAINER_IMAGES+: /ubuntu/22.04/upstream:latest
+            TEST_CONTAINER_IMAGES+: /ubuntu
+        /24.04:
+            environment+:
+                TEST_CONTAINER_IMAGES+: /24.04/upstream:latest
+        /26.04:
+            environment+:
+                TEST_CONTAINER_IMAGES+: /26.04/upstream:latest
     /debian/12.7:
         environment+:
             TEST_CONTAINER_IMAGES+: /debian/12.7/upstream:latest
