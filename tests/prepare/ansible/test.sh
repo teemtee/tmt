@@ -75,7 +75,7 @@ rlJournalStart
     rlPhaseStartCleanup
         # Kill the server
         kill $server_pid
-#        rlRun "rm -rf $run" 0 "Removing run directory"
+        rlRun "rm -rf $run" 0 "Removing run directory"
         rlRun "popd"
     rlPhaseEnd
 rlJournalEnd
