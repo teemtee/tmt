@@ -1,3 +1,5 @@
 description: |
   Ansible inventory and variables has been extended to :ref:`/plugins/provision/local`
   and :ref:`/plugins/provision/container` provision plugins.
+
+order: 11

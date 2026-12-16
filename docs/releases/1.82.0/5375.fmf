@@ -1,3 +1,5 @@
 description: |
   The guest's environment variables are now exposed to the ansible inventory
   as the ``tmt_env`` variable.
+
+order: 10

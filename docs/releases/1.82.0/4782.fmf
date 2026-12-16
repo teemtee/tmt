@@ -1,3 +1,5 @@
 description: |
   Plan context variables are now exposed in the ansible executions under the
   ``tmt.context`` variable.
+
+order: 10
