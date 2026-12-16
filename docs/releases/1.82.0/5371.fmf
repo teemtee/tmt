@@ -1,3 +1,3 @@
 description: |
   Drop the hard-coded links used in ``brew`` artifact provider. The links
-  ``brew`` koji profile is used instead.
+  from the ``brew`` koji profile are used instead.
