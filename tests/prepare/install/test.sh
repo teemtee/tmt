@@ -56,7 +56,7 @@ function assert_package_manager () {
         rlAssertGrep "stderr: No match for argument: tree-but-spelled-wrong" $rlRun_LOG
 
     elif is_ubuntu "$image" || is_debian "$image"; then
-        rlAssertGrep "stderr: E: Unable to locate package tree-but-spelled-wrong" $rlRun_LOG
+        rlAssertGrep "stderr: E.*: Unable to locate package tree-but-spelled-wrong" $rlRun_LOG
 
     elif is_alpine "$image"; then
         rlAssertGrep "stderr:   tree-but-spelled-wrong (no such package)" $rlRun_LOG
