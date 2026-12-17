@@ -8,28 +8,33 @@ rlJournalStart
     rlPhaseEnd
 
     rlPhaseStartTest "Clean up ready guests"
-        rlRun -s "tmt run --id $run/abc --before cleanup"
-        rlRun -s "podman ps | grep tmt-abc"
+        rlRun -s "tmt run --id $run/abc --before execute"
+        rlRun -s "podman ps"
+        rlAssertGrep "tmt-abc" "$rlRun_LOG"
+
+        rlRun -s "tmt run -vvv --last execute"
 
         rlRun -s "tmt run -vvv --last cleanup"
         rlAssertGrep "container: removed" "$rlRun_LOG"
-        rlRun -s "podman ps -a | grep tmt-abc" 1
+        rlRun -s "podman ps -a"
+        rlAssertNotGrep "tmt-abc" "$rlRun_LOG"
     rlPhaseEnd
 
-    rlPhaseStartTest "Clean up a guest that became unavailable"
-        rlRun -s "tmt run --id $run/def --before cleanup"
-        rlRun -s "podman ps | grep tmt-def"
+    rlPhaseStartTest "Clean up guests that became unavailable"
+        rlRun -s "tmt run --id $run/def --before execute"
+        rlRun -s "podman ps"
+        rlAssertGrep "tmt-def" "$rlRun_LOG"
 
-        # Stop a provisioned container so its guest is no longer ready.
-        container=$(podman ps --filter name=tmt-def --format '{{.Names}}' | sort | head -n 1)
-        rlRun "test -n '$container'"
-        rlRun "podman stop '$container'"
-        rlRun -s "podman inspect --format '{{.State.Running}}' '$container'"
-        rlAssertGrep "false" "$rlRun_LOG"
+        # Stop all provisioned containers so no guest is available for execute.
+        rlRun "podman ps --filter name=tmt-def --format '{{.Names}}' | xargs -r podman stop"
+
+        rlRun -s "tmt run -vvv --last execute" 1
+        rlAssertGrep "No guests available for execution." "$rlRun_LOG"
 
         rlRun -s "tmt run -vvv --last cleanup"
         rlAssertGrep "container: removed" "$rlRun_LOG"
-        rlRun -s "podman ps -a | grep tmt-def" 1
+        rlRun -s "podman ps -a"
+        rlAssertNotGrep "tmt-def" "$rlRun_LOG"
     rlPhaseEnd
 
     rlPhaseStartCleanup
