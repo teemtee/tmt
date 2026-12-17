@@ -26,6 +26,20 @@ description: |
               ansible.builtin.debug:
                 msg: "Hi from centos?"
               when: tmt.context["distro"] | map("regex_search", "^centos") is any
+  
+    .. versionadded:: 1.82
+
+        The guest's environment variables are exposed under the ``tmt_env`` variable.
+        This should be used with the ansible ``environment`` key to access the
+        expected tmt environment variables on the guest, e.g.
+
+        .. code-block:: yaml
+
+            - name: Do something for centos
+              ansible.builtin.shell: |
+                source "$TMT_TOPOLOGY_BASH"
+                echo "Hello from ${TMT_GUEST[name]}"
+              environment: {{ tmt_env }}
 
     .. versionadded:: 1.60
 

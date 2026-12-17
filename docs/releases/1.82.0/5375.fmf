@@ -1,5 +1,5 @@
 description: |
   The guest's environment variables are now exposed to the ansible inventory
-  as the ``tmt_env`` variable.
+  as the ``tmt_env`` :tmt:story:`/spec/plans/ansible` variable.
 
 order: 10
