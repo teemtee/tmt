@@ -27,10 +27,10 @@ rlJournalStart
             rlRun "yq -e '.all.hosts' $inventory_file" 0 "Has 'hosts' section"
 
             # Check context vars
-            rlRun "yq -e '.all.vars.tmt.context' $inventory_file" 0 "Has 'tmt.context' vars"
-            rlRun -s "yq -e '.all.vars.tmt.context.cli-var' $inventory_file"
+            rlRun "yq -e '.all.vars.tmt_context' $inventory_file" 0 "Has 'tmt_context' vars"
+            rlRun -s "yq -e '.all.vars.tmt_context.cli-var' $inventory_file"
             rlAssertGrep "- bar" $rlRun_LOG
-            rlRun -s "yq -e '.all.vars.tmt.context.plan-var' $inventory_file"
+            rlRun -s "yq -e '.all.vars.tmt_context.plan-var' $inventory_file"
             rlAssertGrep "- foo" $rlRun_LOG
         else
             rlFail "Inventory file not found or doesn't exist at expected location"
@@ -116,10 +116,10 @@ rlJournalStart
             rlRun "yq -e '.all.children.\"auto-created\".hosts.\"auto-group-host\"' $inventory_file" 0 "Auto-created group exists"
 
             # Check context vars
-            rlRun "yq -e '.all.vars.tmt.context' $inventory_file" 0 "Has 'tmt.context' vars"
-            rlRun -s "yq -e '.all.vars.tmt.context.cli-var' $inventory_file"
+            rlRun "yq -e '.all.vars.tmt_context' $inventory_file" 0 "Has 'tmt_context' vars"
+            rlRun -s "yq -e '.all.vars.tmt_context.cli-var' $inventory_file"
             rlAssertGrep "- bar" $rlRun_LOG
-            rlRun -s "yq -e '.all.vars.tmt.context.plan-var' $inventory_file"
+            rlRun -s "yq -e '.all.vars.tmt_context.plan-var' $inventory_file"
             rlAssertGrep "- foo" $rlRun_LOG
 
             # Ansible tasks are executed on correct hosts based on group membership
@@ -172,10 +172,10 @@ rlJournalStart
             rlRun "yq -e '.all.children.\"custom-group\".hosts.\"custom-host\"' $inventory_file" 0 "Host with custom group works"
 
             # Check context vars
-            rlRun "yq -e '.all.vars.tmt.context' $inventory_file" 0 "Has 'tmt.context' vars"
-            rlRun -s "yq -e '.all.vars.tmt.context.cli-var' $inventory_file"
+            rlRun "yq -e '.all.vars.tmt_context' $inventory_file" 0 "Has 'tmt_context' vars"
+            rlRun -s "yq -e '.all.vars.tmt_context.cli-var' $inventory_file"
             rlAssertGrep "- bar" $rlRun_LOG
-            rlRun -s "yq -e '.all.vars.tmt.context.plan-var' $inventory_file"
+            rlRun -s "yq -e '.all.vars.tmt_context.plan-var' $inventory_file"
             rlAssertGrep "- foo" $rlRun_LOG
         else
             rlFail "Inventory file not found or doesn't exist at expected location"

@@ -17,7 +17,7 @@ description: |
 
     .. versionadded:: 1.82
 
-        The plan's context is exposed under the ``tmt.context`` variable. Note
+        The plan's context is exposed under the ``tmt_context`` variable. Note
         that context values are lists.
 
         .. code-block:: yaml
@@ -25,7 +25,7 @@ description: |
             - name: Do something for centos
               ansible.builtin.debug:
                 msg: "Hi from centos?"
-              when: tmt.context["distro"] | map("regex_search", "^centos") is any
+              when: tmt_context["distro"] | map("regex_search", "^centos") is any
 
     .. versionadded:: 1.82
 
