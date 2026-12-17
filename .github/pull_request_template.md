@@ -1,10 +1,13 @@
-Pull Request Checklist
+### Pull Request Checklist
 
 * [ ] implement the feature
-* [ ] write the documentation
+* [ ] modify the json schema
+* [ ] include a release note
+
 * [ ] extend the test coverage
+* [ ] test coverage not needed
+* [ ] justification: <explain>
+
+* [ ] write the documentation
 * [ ] update the specification
 * [ ] adjust plugin docstring
-* [ ] modify the json schema
-* [ ] mention the version
-* [ ] include a release note
