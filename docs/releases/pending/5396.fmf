@@ -1,0 +1,5 @@
+description: |
+    The ``tmt try`` command no longer selects wrong tests, or none at
+    all, when started in a directory whose name contains special
+    characters such as ``(``, ``+`` or ``.`` and no test is specified
+    with ``--test``. The directory path is now matched literally.
