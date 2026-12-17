@@ -23,8 +23,8 @@ $TEST_IMAGE_PREFIX/centos/6/upstream:latest
 $TEST_IMAGE_PREFIX/centos/7/upstream:latest
 $TEST_IMAGE_PREFIX/centos/stream9/upstream:latest
 $TEST_IMAGE_PREFIX/centos/stream10/upstream:latest
-$TEST_IMAGE_PREFIX/fedora/43/upstream:latest
 $TEST_IMAGE_PREFIX/fedora/44/upstream:latest
+$TEST_IMAGE_PREFIX/fedora/45/upstream:latest
 $TEST_IMAGE_PREFIX/fedora/rawhide/upstream:latest
 $TEST_IMAGE_PREFIX/fedora/eln/upstream:latest
 $TEST_IMAGE_PREFIX/ubi/8/upstream:latest
@@ -32,10 +32,6 @@ $TEST_IMAGE_PREFIX/ubi/9/upstream:latest
 $TEST_IMAGE_PREFIX/ubuntu/24.04/upstream:latest
 $TEST_IMAGE_PREFIX/ubuntu/26.04/upstream:latest
 $TEST_IMAGE_PREFIX/debian/12.7/upstream:latest}"
-
-# For the following images we do not exercise all possible feature
-# combinations, just make sure the basic functionality works.
-TEST_CONTAINER_IMAGES_SECONDARY="${TEST_CONTAINER_IMAGES_SECONDARY:-$TEST_IMAGE_PREFIX/fedora/42/upstream:latest}"
 
 
 # Basic set of virtual images to test on.
@@ -45,14 +41,10 @@ TEST_CONTAINER_IMAGES_SECONDARY="${TEST_CONTAINER_IMAGES_SECONDARY:-$TEST_IMAGE_
 # TODO: enable centos-7 again with modified repo files
 TEST_VIRTUAL_IMAGES="${TEST_VIRTUAL_IMAGES:-centos-stream-9
 centos-stream-10
-fedora-43
 fedora-44
+fedora-45
 fedora-rawhide
 fedora-coreos}"
-
-# For the following images we do not exercise all possible feature
-# combinations, just make sure the basic functionality works.
-TEST_VIRTUAL_IMAGES_SECONDARY="${TEST_VIRTUAL_IMAGES_SECONDARY:-fedora-42}"
 
 # Base URL for image mode qcow2s
 IMAGE_MODE_QCOW2_BASE_URL="https://artifacts.dev.testing-farm.io/images"
@@ -84,20 +76,6 @@ function is_fedora_eln () {
     return 1
 }
 
-function is_fedora_42 () {
-    [[ "$1" =~ ^.*fedora/42[:/].* ]] && return 0
-    [[ "$1" = "fedora-42" ]] && return 0
-
-    return 1
-}
-
-function is_fedora_43 () {
-    [[ "$1" =~ ^.*fedora/43[:/].* ]] && return 0
-    [[ "$1" = "fedora-43" ]] && return 0
-
-    return 1
-}
-
 function is_fedora_44 () {
     [[ "$1" =~ ^.*fedora/44[:/].* ]] && return 0
     [[ "$1" = "fedora-44" ]] && return 0
@@ -106,6 +84,13 @@ function is_fedora_44 () {
 }
 
 function is_fedora_45 () {
+    [[ "$1" =~ ^.*fedora/45[:/].* ]] && return 0
+    [[ "$1" = "fedora-45" ]] && return 0
+
+    return 1
+}
+
+function is_fedora_46 () {
     is_fedora_rawhide "$1"
 }
 
