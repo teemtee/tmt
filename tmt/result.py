@@ -366,6 +366,7 @@ class Result(BaseResult):
         :param ids: additional test IDs. They will be added to IDs extracted
             from the test.
         :param log: optional list of test logs.
+        :param subresult: optional list of test subresults.
         """
 
         _result = Result(
@@ -451,7 +452,8 @@ class Result(BaseResult):
                 f"Invalid result '{interpret.value}' in test '{self.name}'."
             )
 
-        if interpret == ResultInterpret.CUSTOM:
+        # Results provided by the test itself are not interpreted
+        if interpret in (ResultInterpret.CUSTOM, ResultInterpret.RESTRAINT):
             return self
 
         # Interpret check results (aggregated by the check name)
