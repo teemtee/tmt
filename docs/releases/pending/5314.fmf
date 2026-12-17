@@ -1,0 +1,5 @@
+description: |
+    The :ref:`/plugins/prepare/install` plugin now supports the
+    ``allow-erasing`` key and ``--allow-erasing`` CLI option to allow
+    the package manager to remove installed packages when resolving
+    conflicts. Disabled by default.
