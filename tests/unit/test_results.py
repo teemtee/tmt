@@ -1,4 +1,5 @@
-from typing import Union
+from datetime import UTC, date, datetime, timedelta, timezone
+from typing import Any, Union
 from unittest.mock import MagicMock
 
 import pytest
@@ -1132,3 +1133,80 @@ def test_result_web_link_missing_in_serialized() -> None:
 
     restored = Result.from_serialized(serialized)
     assert restored.web_link is None
+
+
+def test_result_times_round_trip_as_spec_strings() -> None:
+    """A result keeps real time values but stores the strings the spec requires."""
+
+    started = datetime(2024, 8, 15, 13, 15, 6, 556611, tzinfo=UTC)
+    finished = started + timedelta(seconds=1, microseconds=200000)
+
+    result = Result(
+        name='/test/one',
+        start_time=started,
+        end_time=finished,
+        duration=finished - started,
+    )
+
+    stored = result.to_serialized()
+
+    assert stored['start-time'] == '2024-08-15T13:15:06.556611+00:00'
+    assert stored['end-time'] == '2024-08-15T13:15:07.756611+00:00'
+    assert stored['duration'] == '00:00:01'
+
+    restored = Result.from_serialized(stored)
+
+    assert restored.start_time == started
+    assert restored.end_time == finished
+    assert restored.duration == timedelta(seconds=1)
+
+
+@pytest.mark.parametrize(
+    ('key', 'value'),
+    [
+        # A date alone carries no time of day, and must not default to midnight.
+        pytest.param('start-time', '2024-08-15', id='start-time without time of day'),
+        # An unquoted YAML date loads as a date object rather than datetime.
+        pytest.param('start-time', date(2024, 8, 15), id='start-time as date object'),
+        # Bare times without a date.
+        pytest.param('start-time', '131506', id='start-time without date'),
+        pytest.param('start-time', '13:15:06', id='start-time without date, with colons'),
+        # Seconds and minute-level offsets are required by the timestamp schema.
+        pytest.param('start-time', '2024-08-15T13:15', id='start-time without seconds'),
+        pytest.param(
+            'start-time',
+            '2024-08-15T13:15:06+00:00:30',
+            id='start-time with sub-minute offset',
+        ),
+        pytest.param(
+            'start-time',
+            datetime(2024, 8, 15, 13, 15, 6, tzinfo=timezone(timedelta(seconds=30))),
+            id='start-time datetime with sub-minute offset',
+        ),
+        pytest.param(
+            'start-time',
+            '2024-08-15T13:15:06+01:60',
+            id='start-time with offset minute out of range',
+        ),
+        pytest.param(
+            'start-time',
+            datetime(2024, 8, 15, 13, 15, 6, tzinfo=timezone(timedelta(hours=2), '+01:60')),
+            id='start-time datetime with invalid raw offset',
+        ),
+        pytest.param('duration', '00:99:00', id='duration with minute out of range'),
+        pytest.param('start-time', 'not-a-time', id='start-time that is not a time'),
+    ],
+)
+def test_results_time_invalid(key: str, value: object) -> None:
+    """Reject serialized time values that violate the result specification."""
+
+    stored: dict[str, Any] = {
+        'name': '/test/one',
+        'result': 'pass',
+        'start-time': '2024-08-15T13:15:06+00:00',
+        'duration': '00:00:01',
+    }
+    stored[key] = value
+
+    with pytest.raises(tmt.utils.SpecificationError):
+        Result.from_serialized(stored)

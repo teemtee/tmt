@@ -1,0 +1,11 @@
+description: |
+  The :ref:`/plugins/report/junit` report plugin now writes the
+  ``time`` attribute for a result whose duration was measured as zero.
+  Previously the attribute was omitted whenever whole seconds were
+  zero.
+
+  Custom ``start-time`` and ``end-time`` values are now validated and
+  written back in normalized ISO 8601 form: a timestamp without a
+  timezone or with a trailing ``Z`` is written with ``+00:00``,
+  explicit non-UTC offsets are preserved, and malformed timestamps or
+  durations raise an error.
