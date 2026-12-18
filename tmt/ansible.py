@@ -308,9 +308,7 @@ class AnsibleInventory:
         :param plan: the plan owning the context variables.
         """
         # TODO: this might be better managed as group_vars
-        inventory_context = (
-            inventory["all"].setdefault("vars", {}).setdefault("tmt", {}).setdefault("context", {})
-        )
+        inventory_context = inventory["all"].setdefault("vars", {}).setdefault("tmt_context", {})
         inventory_context.update(plan.fmf_context)
 
     @classmethod

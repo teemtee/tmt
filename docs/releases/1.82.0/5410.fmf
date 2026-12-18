@@ -10,3 +10,5 @@ description: |
       are no longer supported.
     * the ``template`` export plugin no longer sets ``INCLUDE_TITLE``
       variable when exporting stories.
+
+order: 6

@@ -1,0 +1,4 @@
+description: |
+  The hard-coded links used in ``brew`` artifact provider have been dropped.
+  The links from the ``brew`` koji profile are used instead, requiring ``brewkoji``
+  to be installed.

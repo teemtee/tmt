@@ -1,3 +1,5 @@
 description: |
   Fixed an issue where ``tmt run provision --update`` command would not include
   some inherited guest variables like ``environment``.
+
+order: 5
