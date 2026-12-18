@@ -223,7 +223,7 @@ Various utility options.
 
     .. code-block:: bash
 
-        tmt --log-topic policy test export --policy ../policies/test/environment.yaml
+        tmt --log-topic policy test export --policy-file ../policies/test/environment.yaml
 
 Check help message of individual commands for the full list of
 available options.

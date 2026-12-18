@@ -60,9 +60,9 @@ the execution is finished:
     tmt run -r
 
 To investigate test logs during the run, use ``tmt run -vvv`` to
-see test progress and results (see :ref:`execute-progress` for
-details on verbosity levels). After the run is finished, review
-logs from the most recent run using the ``report`` step:
+see test progress and results (see :ref:`verbosity` for details on
+verbosity levels). After the run is finished, review logs from the
+most recent run using the ``report`` step:
 
 .. code-block:: shell
 
@@ -357,67 +357,6 @@ some of them it is possible to use the ``--all`` option:
 .. code-block:: shell
 
     tmt run --all provision --how=local
-
-
-.. _execute-progress:
-
-Execute Progress
-------------------------------------------------------------------
-
-When run in terminal ``execute`` step prints name of the executed test
-unless ``--debug`` or ``--verbose`` options are used:
-
-.. code-block:: shell
-
-    $ tmt run
-
-        execute
-            how: tmt
-            progress: /tests/core/enabled [5/16]
-
-
-In the verbose mode the duration and result after the test is executed
-are printed:
-
-.. code-block:: shell
-
-    $ tmt run -v
-
-        execute
-            how: tmt
-                00:00:03 pass /tests/core/adjust [1/16]
-
-More verbose mode prints summary of the test being executed first:
-
-.. code-block:: shell
-
-    $ tmt run -vv
-
-        execute
-            how: tmt
-            exit-first: False
-                test: Verify test/plan adjustments based on context
-                    00:00:04 pass /tests/core/adjust [1/16]
-
-The most verbose mode prints also the test output:
-
-.. code-block:: shell
-
-    $ tmt run -vvv
-
-        execute
-            how: tmt
-            order: 50
-            exit-first: False
-                test: Verify test/plan adjustments based on context
-                    out:
-                    out: ::::::::::::::::::::::::::::::::::::::::::::
-                    out: ::   Setup
-                    out: ::::::::::::::::::::::::::::::::::::::::::::
-                    out:
-                    out: :: [ 17:03:06 ] :: [  BEGIN   ] :: Create...
-                        ....
-                    00:00:04 pass /tests/core/adjust [1/16]
 
 
 .. _check-report:
