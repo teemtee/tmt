@@ -421,10 +421,12 @@ class DiscoverShell(tmt.steps.discover.DiscoverPlugin[DiscoverShellData]):
             }
             tests.child(data.name, test_fmf_keys)
 
-        # Use a tmt.Tree to apply possible command line filters
-        self._tests = tmt.Tree(logger=self._logger, tree=tests).tests(
-            conditions=["manual is False"], sort=False
-        )
+        # Pass the fmf context so `adjust` rules are evaluated, apply filters
+        self._tests = tmt.Tree(
+            logger=self._logger,
+            tree=tests,
+            fmf_context=self.step.plan.fmf_context,
+        ).tests(conditions=["manual is False"], sort=False)
 
     def tests(
         self, *, phase_name: Optional[str] = None, enabled: Optional[bool] = None

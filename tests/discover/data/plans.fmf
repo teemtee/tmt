@@ -74,6 +74,20 @@ execute:
                 test: test -d tests
                 path: /tests-main
 
+    /adjust:
+        summary: Evaluate adjust rules of inline shell tests
+        discover:
+            how: shell
+            tests:
+              - name: /always
+                test: 'true'
+              - name: /conditional
+                test: 'true'
+                adjust:
+                  - enabled: false
+                    when: trigger == commit
+                    because: check adjust is evaluated for shell tests
+
 /fmf:
     /url:
         /ref:
