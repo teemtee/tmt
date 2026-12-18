@@ -11,7 +11,6 @@ from typing import (
 )
 
 import fmf.utils
-from click import echo
 
 import tmt
 import tmt.ansible
@@ -233,10 +232,10 @@ class ProvisionPlugin(tmt.steps.GuestlessPlugin[ProvisionStepDataT, None]):
             hardware: Optional[tmt.hardware.Hardware] = self.data.hardware
 
             if hardware:
-                echo(tmt.utils.format('hardware', tmt.utils.to_yaml(hardware.to_spec())))
+                self.print(tmt.utils.format('hardware', tmt.utils.to_yaml(hardware.to_spec())))
 
         if show_ansible and self.data.ansible:
-            echo(tmt.utils.format('ansible', tmt.utils.to_yaml(self.data.ansible.to_spec())))
+            self.print(tmt.utils.format('ansible', tmt.utils.to_yaml(self.data.ansible.to_spec())))
 
 
 class ProvisionTask(tmt.queue.GuestlessTask[None]):

@@ -2,10 +2,10 @@ import re
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, Optional, Self, Union, cast
 
 import fmf.utils
-from click import echo
 
 import tmt.utils
 from tmt.container import SpecBasedContainer, container
+from tmt.log import Logger
 
 if TYPE_CHECKING:
     from tmt.base.core import FmfId, _RawFmfId
@@ -318,13 +318,13 @@ class Links(SpecBasedContainer[Any, list[_RawLinkRelation]]):
         """
         return [link for link in self._links if relation is None or link.relation == relation]
 
-    def show(self) -> None:
+    def show(self, logger: Logger) -> None:
         """
         Format a list of links with their relations
         """
         for link in self._links:
             # TODO: needs a format for fmf id target
-            echo(
+            logger.print(
                 tmt.utils.format(
                     link.relation.rstrip('-by'), f"{link.target}", key_color='cyan', wrap=False
                 )
