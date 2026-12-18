@@ -180,7 +180,8 @@ class Run(HasRunWorkdir, HasUserAnchorPath, HasEnvironment, tmt.utils.Common):
 
             self.debug(
                 "No state format marker file found,"
-                f" using the default state format '{state_format.name}'."
+                f" using the default state format '{state_format.name}'.",
+                level=3,
             )
 
             return state_format
@@ -191,7 +192,8 @@ class Run(HasRunWorkdir, HasUserAnchorPath, HasEnvironment, tmt.utils.Common):
         state_format = tmt.utils.get_state_format(format=format_name)
 
         self.debug(
-            f"State format marker file found, using the '{state_format.name}' state format."
+            f"State format marker file found, using the '{state_format.name}' state format.",
+            level=3,
         )
 
         return state_format
@@ -454,7 +456,7 @@ class Run(HasRunWorkdir, HasUserAnchorPath, HasEnvironment, tmt.utils.Common):
             self.data = RunData.from_serialized(self.read_state(self.workdir / 'run'))
 
         except tmt.utils.FileError:
-            self.debug('Run data not found.')
+            self.debug('Run data not found.', level=2)
             return
 
         assert self._cli_context_object is not None  # narrow type
@@ -488,7 +490,7 @@ class Run(HasRunWorkdir, HasUserAnchorPath, HasEnvironment, tmt.utils.Common):
             self.data = RunData.from_serialized(self.read_state(self.workdir / 'run'))
 
         except tmt.utils.FileError:
-            self.debug('Run data not found.')
+            self.debug('Run data not found.', level=2)
             return
 
         self._restore_fmf_context()

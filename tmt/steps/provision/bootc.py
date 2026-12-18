@@ -93,7 +93,8 @@ class GuestBootc(GuestTestcloud):
             )
         except BaseException:
             self._logger.debug(
-                "Unable to remove podman machine '{PODMAN_MACHINE_NAME}', it might not exist."
+                "Unable to remove podman machine '{PODMAN_MACHINE_NAME}', it might not exist.",
+                level=3,
             )
 
         super().remove()
@@ -262,7 +263,9 @@ class ProvisionBootc(tmt.steps.provision.ProvisionPlugin[BootcData]):
         Build a "derived" container image from the base image with tmt dependencies added
         """
 
-        self._logger.debug("Build modified container image with necessary tmt packages/config.")
+        self._logger.debug(
+            "Build modified container image with necessary tmt packages/config.", level=2
+        )
         containerfile_template = '''
             FROM {{ base_image }}
 
@@ -299,7 +302,7 @@ class ProvisionBootc(tmt.steps.provision.ProvisionPlugin[BootcData]):
         """
 
         image_tag = f'{LOCALHOST_BOOTC_IMAGE_PREFIX}base-{self._get_id()}'
-        self._logger.debug("Build container image.")
+        self._logger.debug("Build container image.", level=2)
         tmt.utils.Command(
             "podman",
             "build",
@@ -321,7 +324,7 @@ class ProvisionBootc(tmt.steps.provision.ProvisionPlugin[BootcData]):
         Build the bootc disk from a container image using bootc image builder
         """
 
-        self._logger.debug("Build bootc disk image.")
+        self._logger.debug("Build bootc disk image.", level=2)
 
         tmt.utils.Command(
             "podman",
@@ -355,9 +358,11 @@ class ProvisionBootc(tmt.steps.provision.ProvisionPlugin[BootcData]):
                 cwd=self.phase_workdir, stream_output=True, logger=self._logger
             )
         except BaseException:
-            self._logger.debug("Unable to remove existing podman machine (it might not exist).")
+            self._logger.debug(
+                "Unable to remove existing podman machine (it might not exist).", level=3
+            )
 
-        self._logger.debug("Initialize podman machine.")
+        self._logger.debug("Initialize podman machine.", level=2)
         # fmt: off
         tmt.utils.Command(
             "podman", "machine", "init", "--rootful",
@@ -370,7 +375,7 @@ class ProvisionBootc(tmt.steps.provision.ProvisionPlugin[BootcData]):
         ).run(cwd=self.phase_workdir, stream_output=True, logger=self._logger)
         # fmt: on
 
-        self._logger.debug("Start podman machine.")
+        self._logger.debug("Start podman machine.", level=2)
         tmt.utils.Command("podman", "machine", "start", PODMAN_MACHINE_NAME).run(
             cwd=self.phase_workdir, stream_output=True, logger=self._logger
         )

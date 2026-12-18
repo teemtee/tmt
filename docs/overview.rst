@@ -384,7 +384,7 @@ TMT_DEBUG
     detailed logging:
 
     * ``-d``/``TMT_DEBUG=1``: High-level info. Framework choice,
-      policy application or reboot actions.
+      policy application, reboot actions or task queues.
     * ``-dd``/``TMT_DEBUG=2``: Detailed operations. Actions
       such as step load, wake up, guest pull/push or playbook
       paths.

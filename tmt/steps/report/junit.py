@@ -425,9 +425,9 @@ def make_junit_xml(
         try:
             tree_root = etree.fromstring(xml_data, xml_parser)
         except etree.XMLSyntaxError as error:
-            phase.info('rendered XML', xml_data, color='red', level=1)
+            phase.info('rendered XML', xml_data, color='red', level=3)
             raise tmt.utils.ReportError(
-                'The generated XML output is not a valid XML file. Use `--verbose` argument '
+                'The generated XML output is not a valid XML file. Use `-vvv` argument '
                 'to show the output.'
             ) from error
 

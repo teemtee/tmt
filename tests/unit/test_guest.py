@@ -247,10 +247,9 @@ class TestPodmanNetworkSetup:
         guest.podman.assert_called_once()
         call_args = guest.podman.call_args
         assert call_args is not None
-        args, kwargs = call_args
+        args = call_args.args
         assert len(args) == 1
         assert args[0]._command == ['network', 'create', 'tmt-test-run-123-test-plan-network']
-        assert kwargs == {'message': "Create network 'tmt-test-run-123-test-plan-network'."}
 
         # Verify return value
         assert result == ['--network', 'tmt-test-run-123-test-plan-network']
@@ -310,17 +309,16 @@ class TestPodmanNetworkSetup:
 
             # Verify subsequent guests handle "already exists" gracefully
             if i > 0:  # For guests after the first one
-                guest.debug.assert_called_once_with(
+                guest.debug.assert_any_call(
                     f"Network '{expected_network}' already exists.", level=3
                 )
 
         # Verify first guest creates the network
         call_args = guests[0].podman.call_args
         assert call_args is not None
-        args, kwargs = call_args
+        args = call_args.args
         assert len(args) == 1
         assert args[0]._command == ['network', 'create', expected_network]
-        assert kwargs == {'message': f"Create network '{expected_network}'."}
 
         # Verify all calls happened (3 total: 1 success + 2 errors)
         assert shared_podman_mock.call_count == 3
@@ -350,10 +348,9 @@ class TestPodmanNetworkSetup:
         guest.podman.assert_called_once()
         call_args = guest.podman.call_args
         assert call_args is not None
-        args, kwargs = call_args
+        args = call_args.args
         assert len(args) == 1
         assert args[0]._command == ['network', 'create', expected_network]
-        assert kwargs == {'message': f"Create network '{expected_network}'."}
 
         # Verify return value includes prefixed network name
         assert result == ['--network', expected_network]

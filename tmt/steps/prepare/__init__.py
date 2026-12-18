@@ -389,9 +389,6 @@ class Prepare(tmt.steps.StepWithQueue[PrepareStepData, PluginOutcome]):
         if self._steppified_ready_guests:
             self.plan.push_data_directory(self)
 
-            # To separate "push" from "prepare" queue visually
-            self.info('')
-
         self._queue.reset()
 
         for prepare_phase in self.phases(classes=(Action, PreparePlugin)):
@@ -483,15 +480,10 @@ class Prepare(tmt.steps.StepWithQueue[PrepareStepData, PluginOutcome]):
                 causes=exceptions,
             )
 
-        self.info('')
-
         # Pull artifacts created in the plan data directory
         # if there was at least one plugin executed
         if self.phases() and self._steppified_ready_guests:
             self.plan.pull_data_directory(self)
-
-            # To separate "prepare" from "pull" queue visually
-            self.info('')
 
         # Notify guests that the prepare step has completed.
         for guest in self._steppified_ready_guests:

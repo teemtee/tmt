@@ -214,8 +214,8 @@ VERBOSITY_OPTIONS: list[ClickOptionDecoratorType] = [
                paths, remote links, external sources, guest facts, duration
                deadlines or executed commands.
              * ``-vvv``/``TMT_VERBOSE=3``: Full output. Command outputs,
-               full test output, rendered script, other constructed input,
-               queued/executed tasks.
+               full test output, rendered script or other constructed
+               input.
              """,
     ),
     option(
@@ -230,7 +230,7 @@ VERBOSITY_OPTIONS: list[ClickOptionDecoratorType] = [
              detailed logging:
 
              * ``-d``/``TMT_DEBUG=1``: High-level info. Framework choice,
-               policy application or reboot actions.
+               policy application, reboot actions or task queues.
              * ``-dd``/``TMT_DEBUG=2``: Detailed operations. Actions
                such as step load, wake up, guest pull/push or playbook
                paths.

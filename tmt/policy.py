@@ -104,12 +104,12 @@ class Instruction(MetadataContainer):
         )
 
         if normalize_callback is None:
-            logger.debug(f"key '{key}' lacks normalizer")
+            logger.debug(f"key '{key}' lacks normalizer", level=3)
 
             normalize_callback = lambda key_address, value, logger: value  # noqa: E731
 
         if export_callback is None:
-            logger.debug(f"key '{key}' lacks exporter")
+            logger.debug(f"key '{key}' lacks exporter", level=3)
 
             export_callback = lambda value: value  # noqa: E731
 

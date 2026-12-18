@@ -1,1 +1,5 @@
 summary: Verify the basic logging behavior
+require+: [tmt+provision-container]
+tag+:
+  - provision-container
+  - provision-only

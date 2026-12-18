@@ -221,7 +221,7 @@ class WatchdogCheck(Check):
             Handle successful response
             """
 
-            logger.info('Received successful response to ping.', level=2)
+            logger.debug('Received successful response to ping.', level=2)
 
             report = ['# successful response']
 
@@ -254,7 +254,9 @@ class WatchdogCheck(Check):
                 else:
                     _success(ping_output)
 
-            logger.debug(f'failed {guest_context.ping_failures} of {self.ping_threshold} allowed')
+            logger.debug(
+                f'failed {guest_context.ping_failures} of {self.ping_threshold} allowed', level=2
+            )
 
             if guest_context.ping_failures >= self.ping_threshold:
                 logger.fail(f'exhausted {self.ping_threshold} ping attempts')
@@ -342,7 +344,7 @@ class WatchdogCheck(Check):
             Handle successful response
             """
 
-            logger.info('Received successful response to SSH ping.', level=2)
+            logger.debug('Received successful response to SSH ping.', level=2)
 
             report = ['# successful response']
 
@@ -370,7 +372,8 @@ class WatchdogCheck(Check):
                 _fail_unknown('\n'.join(render_run_exception_streams(exc.output)))
 
         logger.debug(
-            f'failed {guest_context.ssh_ping_failures} of {self.ssh_ping_threshold} allowed'
+            f'failed {guest_context.ssh_ping_failures} of {self.ssh_ping_threshold} allowed',
+            level=2,
         )
 
         if guest_context.ssh_ping_failures >= self.ssh_ping_threshold:
@@ -477,7 +480,7 @@ class Watchdog(CheckPlugin[WatchdogCheck]):
 
             tid = threading.get_ident()
 
-            watchdog_logger.debug(f'Watchdog starts in thread {tid}')
+            watchdog_logger.debug(f'Watchdog starts in thread {tid}', level=3)
 
             while guest_context.keep_running:
                 if check.ping:
@@ -488,7 +491,7 @@ class Watchdog(CheckPlugin[WatchdogCheck]):
 
                 time.sleep(check.interval)
 
-            watchdog_logger.debug(f'Watchdog finished in thread {tid}')
+            watchdog_logger.debug(f'Watchdog finished in thread {tid}', level=3)
 
         guest_context.thread = threading.Thread(
             target=watchdog,
@@ -516,7 +519,9 @@ class Watchdog(CheckPlugin[WatchdogCheck]):
         guest_context: GuestContext = invocation.check_data[check.how]
 
         if guest_context.thread:
-            watchdog_logger.debug(f'Terminating watchdog in thread {guest_context.thread.ident}')
+            watchdog_logger.debug(
+                f'Terminating watchdog in thread {guest_context.thread.ident}', level=3
+            )
 
             guest_context.keep_running = False
             guest_context.thread.join()

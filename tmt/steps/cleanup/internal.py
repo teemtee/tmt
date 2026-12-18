@@ -40,7 +40,7 @@ class CleanupInternal(tmt.steps.cleanup.CleanupPlugin[CleanupInternalData]):
             return outcome
 
         # Stop the guest and remove it
-        logger.debug(f"Stop and remove guest '{guest.name}'.")
+        logger.debug(f"Stop and remove guest '{guest.name}'.", level=2)
         guest.stop(logger=logger)
         guest.remove()
 

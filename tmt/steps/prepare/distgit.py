@@ -300,7 +300,7 @@ class PrepareDistGit(tmt.steps.prepare.PreparePlugin[DistGitData]):
         elif builddir.resolve() != source_dir.resolve():
             guest.execute(command=ShellScript(f"shopt -s dotglob; mv {builddir}/* {source_dir}"))
         else:
-            self.debug("Builddir matches source_dir, no need to copy anything.")
+            self.debug("Builddir matches source_dir, no need to copy anything.", level=2)
 
         # Make sure to pull back sources ...
         # FIXME -- Do we need to? Can be lot of data...

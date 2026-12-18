@@ -308,9 +308,10 @@ def create_final_report(
                     if matching_pattern:
                         logger.info(
                             "Ignoring AVC denial due to pattern match: "
-                            f"'{matching_pattern.pattern}'"
+                            f"'{matching_pattern.pattern}'",
+                            level=2,
                         )
-                        logger.debug(f"Full ignored AVC denial: {denial}")
+                        logger.debug(f"Full ignored AVC denial: {denial}", level=2)
                     else:
                         filtered_denials.append(denial)
                 denials = filtered_denials

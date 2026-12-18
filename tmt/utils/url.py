@@ -10,7 +10,7 @@ from tmt.utils import Path
 
 
 def download(url: str, destination: Path, *, logger: tmt.log.Logger) -> Path:
-    logger.debug(f"Downloading '{url}'.")
+    logger.debug(f"Downloading '{url}'.", level=2)
     with tmt.utils.retry_session(logger=logger) as session:
         response = session.get(url, stream=True)
     response.raise_for_status()

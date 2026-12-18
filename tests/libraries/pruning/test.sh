@@ -9,7 +9,7 @@ rlJournalStart
     rlPhaseEnd
 
     rlPhaseStartTest "Pruning"
-        rlRun -s "tmt run --id $run -vvv --debug --until report"
+        rlRun -s "tmt run --id $run -vvv -dd --until report"
         lib_path=$(grep 'Library database/mariadb is copied into' "$rlRun_LOG"|rev|cut -d' ' -f1|rev)
         rlAssertExists "${lib_path}/mariadb"
         rlAssertNotExists "${lib_path}/postgresql"

@@ -61,11 +61,12 @@ class File(Library):
     def fetch(self) -> None:
         patterns = fmf.utils.listed(self.pattern, quote="'")
         self.parent.debug(
-            f"Searching for patterns {patterns} in directory '{self.source_location}."
+            f"Searching for patterns {patterns} in directory '{self.source_location}.",
+            level=2,
         )
         files: list[Path] = tmt.utils.filter_paths(self.source_location, self.pattern)
         if not files:
-            self.parent.debug('No files found.')
+            self.parent.debug('No files found.', level=2)
             raise LibraryError(
                 f"Patterns {patterns} don't match any files in '{self.source_location}'."
             )
@@ -75,10 +76,10 @@ class File(Library):
         # want to check for invalid patterns to warn users about
         # possible typos even before the file prunning is enabled.
         if self.source_location == self.target_location:
-            self.parent.debug('Source path and target path are the same, ignoring.')
+            self.parent.debug('Source path and target path are the same, ignoring.', level=2)
             return
 
-        self.parent.debug(f'Found paths: {", ".join(str(f) for f in files)}')
+        self.parent.debug(f'Found paths: {", ".join(str(f) for f in files)}', level=2)
         for path in files:
             if path.is_dir():
                 local_path = path.relative_to(self.source_location)
@@ -89,7 +90,7 @@ class File(Library):
                 try:
                     shutil.copytree(path, target_path, dirs_exist_ok=True)
                 except shutil.Error as exc:  # ignore individual files exist error
-                    self.parent.debug(str(exc))
+                    self.parent.debug(str(exc), level=2)
             else:
                 target_path.mkdir(parents=True, exist_ok=True)
                 target_path = target_path / path.name

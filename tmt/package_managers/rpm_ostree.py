@@ -232,7 +232,7 @@ class RpmOstree(PackageManager[RpmOstreeEngine]):
                 try:
                     super().install(package, options=no_check_options)
                 except RunError as error:
-                    self.debug(f"Package installation failed: {error}")
+                    self.debug(f"Package installation failed: {error}", level=2)
                     self.warn(f"Unable to install recommended package '{package}'.")
             return CommandOutput(stdout=None, stderr=None)
 

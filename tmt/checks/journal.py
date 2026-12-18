@@ -131,7 +131,7 @@ class JournalCheck(Check):
             guest.execute(script, silent=True)
             success_msg = 'Configured persistent journal storage'
             success_msg += ' with sudo' if guest.facts.sudo_prefix else ''
-            logger.debug(success_msg)
+            logger.debug(success_msg, level=2)
         except tmt.utils.RunError:
             logger.warning(
                 'Unable to configure persistent journal storage, continuing with default settings'

@@ -333,7 +333,7 @@ class Dnf(PackageManager[DnfEngine]):
         return results
 
     def assert_config_manager(self) -> None:
-        self.debug('Make sure the config-manager plugin is available.')
+        self.debug('Make sure the config-manager plugin is available.', level=2)
         self.install(Package(self.config_manager_plugin))
 
     def enable_copr(self, *repositories: str) -> None:
@@ -345,7 +345,7 @@ class Dnf(PackageManager[DnfEngine]):
             return
 
         # Try to install copr plugin
-        self.debug('Make sure the copr plugin is available.')
+        self.debug('Make sure the copr plugin is available.', level=2)
         self.install(Package(self.copr_plugin))
         for repository in repositories:
             self.info('copr', repository, color='green')

@@ -153,7 +153,8 @@ def _quit_tmt(logger: tmt.log.Logger, repeated: bool = False) -> NoReturn:
 
             for fn, args, kwargs in callbacks:
                 logger.debug(
-                    f'Invoking on-interrupt callback {tmt.utils.format_call(fn, *args, **kwargs)}'
+                    f'Invoking on-interrupt callback {tmt.utils.format_call(fn, *args, **kwargs)}',
+                    level=2,
                 )
 
                 try:
@@ -226,7 +227,7 @@ class PreventSignals(contextlib.AbstractContextManager['PreventSignals']):
             _INTERRUPT_MASKED.clear()
 
             if not INTERRUPT_PENDING.is_set():
-                self.logger.debug('Interrupt not detected, leaving safe block.', level=2)
+                self.logger.debug('Interrupt not detected, leaving safe block.', level=3)
 
                 return
 

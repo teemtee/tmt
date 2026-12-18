@@ -410,7 +410,8 @@ class PrepareArtifact(PreparePlugin[PrepareArtifactData]):
                 ]
         if not verify_data.verify:
             self.debug(
-                'No packages in tmt-managed install phases, skipping artifact verification.'
+                'No packages in tmt-managed install phases, skipping artifact verification.',
+                level=2,
             )
             return
 

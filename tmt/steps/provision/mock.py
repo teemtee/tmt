@@ -174,13 +174,13 @@ class MockShell:
 
     def exit_shell(self) -> None:
         if self.mock_shell is not None:
-            self.parent.info('mock', 'Exiting shell...', color='blue', level=2)
+            self.parent.debug('mock', 'Exiting shell...', color='blue', level=2)
             if self.epoll is not None:
                 self.epoll.close()
                 self.epoll = None
             self.mock_shell.communicate()
             self.mock_shell = None
-            self.parent.info('mock', 'Exited shell.', color='blue', level=2)
+            self.parent.debug('mock', 'Exited shell.', color='blue', level=2)
 
     def _simple_execute(self, *commands: str) -> None:
         """
@@ -217,7 +217,7 @@ class MockShell:
                 continue
             break
         for line in self.mock_shell.stderr.readlines():
-            self.parent.debug('mock', line.rstrip(), color='blue', level=2)
+            self.parent.debug('mock', line.rstrip(), color='blue', level=3)
 
     def enter_shell(self) -> None:
         command = self.parent.mock_command_prefix.to_popen()
@@ -240,8 +240,8 @@ class MockShell:
 
         command.append('--shell')
 
-        self.parent.info('mock', 'Entering shell.', color='blue', level=2)
-        self.parent.debug('mock', f'Command line arguments: {command}.', color='blue')
+        self.parent.debug('mock', 'Entering shell.', color='blue', level=2)
+        self.parent.debug('mock', f'Command line arguments: {command}.', color='blue', level=3)
         self.mock_shell = subprocess.Popen(
             command,
             stdin=subprocess.PIPE,
@@ -287,7 +287,7 @@ class MockShell:
             for fileno, _ in events:
                 if fileno == self.mock_shell_stderr_fd:
                     for line in self.mock_shell.stderr.readlines():
-                        self.parent._logger.debug('stderr', line.rstrip(), color='yellow')
+                        self.parent._logger.debug('stderr', line.rstrip(), color='yellow', level=3)
 
         if mock_shell_result is not None:
             raise tmt.utils.ProvisionError(
@@ -306,7 +306,7 @@ class MockShell:
             f'chmod -R a+rw {MOCK_PIPE}',
         )
 
-        self.parent.info('mock', 'Shell is ready.', color='blue', level=3)
+        self.parent.debug('mock', 'Shell is ready.', color='blue', level=2)
 
     def _managed_epoll_io(self, path: Path) -> _ManagedEpollIo:
         assert self.epoll is not None
@@ -343,6 +343,7 @@ class MockShell:
                 'mock',
                 f'execute: unrecognized keyword arguments: {", ".join(kwargs.keys())}.',
                 color='blue',
+                level=2,
             )
 
         # The friendly command version would be emitted only when we were not
@@ -387,7 +388,9 @@ class MockShell:
 
         shell_command = ' '.join(shell_command_components) + '\n'
 
-        logger.debug('mock', f'Executing shell command: {shell_command[:-1]}', color='blue')
+        logger.debug(
+            'mock', f'Executing shell command: {shell_command[:-1]}', color='blue', level=2
+        )
 
         with (
             self._managed_epoll_io(MOCK_PIPE_STDOUT) as stdout_io,
@@ -663,7 +666,7 @@ class GuestMock(tmt.Guest):
         waiting: Optional[Waiting] = None,
     ) -> bool:
         # TODO refresh shell, or is that for `reconnect`?
-        self.debug(f"Doing nothing to reboot guest '{self.primary_address}'.")
+        self.debug(f"Doing nothing to reboot guest '{self.primary_address}'.", level=2)
         return False
 
     def remove(self) -> None:

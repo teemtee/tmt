@@ -207,7 +207,7 @@ class Waiting:
 
         def _check_interrupted() -> None:
             if INTERRUPT_PENDING.is_set():
-                logger.debug('wait', f"'{check.__name__}' interrupted")
+                logger.debug('wait', f"'{check.__name__}' interrupted", level=2)
 
                 raise Interrupted
 
@@ -217,6 +217,7 @@ class Waiting:
             f" with timeout {self.deadline.original_timeout},"
             f" deadline in {self.deadline.original_timeout.total_seconds()} seconds,"
             f" checking every {self.tick:.2f} seconds",
+            level=2,
         )
 
         while True:
@@ -228,6 +229,7 @@ class Waiting:
                         'wait',
                         f"'{check.__name__}' did not succeed,"
                         f" {self.deadline.time_over.total_seconds():.2f} over quota",
+                        level=3,
                     )
 
                     raise WaitingTimedOutError(check, self.deadline.original_timeout)
@@ -246,6 +248,7 @@ class Waiting:
                             'wait',
                             f"'{check.__name__}' finished successfully but took too much time,"
                             f" {self.deadline.time_over.total_seconds():.2f} over quota",
+                            level=2,
                         )
 
                         raise WaitingTimedOutError(
@@ -256,6 +259,7 @@ class Waiting:
                         'wait',
                         f"'{check.__name__}' finished successfully,"
                         f" {self.deadline.time_left.total_seconds():.2f} seconds left",
+                        level=2,
                     )
 
                     return ret
@@ -269,6 +273,7 @@ class Waiting:
                         f"'{check.__name__}' still pending,"
                         f" {self.deadline.time_left.total_seconds():.2f} seconds left,"
                         f" current tick {self.tick:.2f} seconds",
+                        level=3,
                     )
 
                 time.sleep(self.tick)

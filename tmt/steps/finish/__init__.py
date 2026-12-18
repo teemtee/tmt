@@ -255,16 +255,10 @@ class Finish(tmt.steps.StepWithQueue[FinishStepData, PluginOutcome]):
                     causes=exceptions,
                 )
 
-            # To separate "finish" from "pull" queue visually
-            self.info('')
-
             # Pull artifacts created in the plan data directory
             # if there was at least one plugin executed
             if self.phases() and self._steppified_ready_guests:
                 self.plan.pull_data_directory(self)
-
-                # To separate "finish" from "pull" queue visually
-                self.info('')
 
             # Notify guests that the finish step has completed.
             for guest in self._steppified_ready_guests:

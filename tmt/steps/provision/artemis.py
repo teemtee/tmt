@@ -576,7 +576,7 @@ class GuestArtemis(tmt.GuestSsh):
 
                 post_install_script = response.text
             else:
-                self.debug('post-install-script argument is treated as a raw script')
+                self.debug('post-install-script argument is treated as a raw script', level=2)
 
                 post_install_script = self.post_install_script.replace('\\n', '\n')
 
@@ -596,7 +596,7 @@ class GuestArtemis(tmt.GuestSsh):
             self.info('guest', 'has been requested', color='green')
             self.guestname = response.json()['guestname']
 
-        self.info('guestname', self.guestname, color='green')
+        self.info('guestname', self.guestname, color='green', level=2)
 
         # Track the previous state to only log when it changes
         previous_state = None
@@ -662,8 +662,8 @@ class GuestArtemis(tmt.GuestSsh):
         if self.guestname is None or self.primary_address is None:
             self._create()
 
-        self.info('primary address', self.primary_address, color='green', level=1)
-        self.info('topology address', self.topology_address, color='green', level=1)
+        self.info('primary address', self.primary_address, color='green', level=2)
+        self.info('topology address', self.topology_address, color='green', level=2)
 
         self.assert_reachable()
 
@@ -678,10 +678,10 @@ class GuestArtemis(tmt.GuestSsh):
         response = self.api.delete(f'/guests/{self.guestname}')
 
         if response.status_code == 404:
-            self.info('guest', 'no longer exists', color='red')
+            self.info('guest', 'no longer exists', color='red', level=1)
 
         elif response.ok:
-            self.info('guest', 'has been removed', color='green')
+            self.info('guest', 'has been removed', color='green', level=1)
 
         else:
             self.info(
