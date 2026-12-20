@@ -223,8 +223,11 @@ CONTAINER_CENTOS_6 = (
 CONTAINER_UBI_8 = Container(
     url='containers-storage:localhost/tmt/container/test/ubi/8/upstream:latest'
 )
-CONTAINER_UBUNTU_2204 = Container(
-    url='containers-storage:localhost/tmt/container/test/ubuntu/22.04/upstream:latest'
+CONTAINER_UBUNTU_2404 = Container(
+    url='containers-storage:localhost/tmt/container/test/ubuntu/24.04/upstream:latest'
+)
+CONTAINER_UBUNTU_2604 = Container(
+    url='containers-storage:localhost/tmt/container/test/ubuntu/26.04/upstream:latest'
 )
 CONTAINER_DEBIAN_127 = Container(
     url='containers-storage:localhost/tmt/container/test/debian/12.7/upstream:latest'
