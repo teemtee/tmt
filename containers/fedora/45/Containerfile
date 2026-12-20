@@ -1,0 +1,18 @@
+#
+# A Fedora 44 image tailored for tmt test suite
+#
+# tmt/tests/fedora/44:latest
+#
+
+FROM quay.io/fedora/fedora:45
+
+# hadolint ignore=DL3040
+RUN <<EOF
+set -ex
+
+# Populate dnf cache
+dnf makecache
+
+# Make sure the image is built with the latest packages
+dnf update -y
+EOF

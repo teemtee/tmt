@@ -73,20 +73,14 @@ rlJournalStart
 
         if [ "$IMAGE_MODE" = "yes" ]; then
             rlRun "IMAGES='$TEST_IMAGE_MODE_IMAGES'"
-            rlRun "SECONDARY_IMAGES=''"
-
         elif [ "$PROVISION_HOW" = "container" ]; then
             rlRun "IMAGES='$TEST_CONTAINER_IMAGES'"
-            rlRun "SECONDARY_IMAGES='$TEST_CONTAINER_IMAGES_SECONDARY'"
-
             for image in $IMAGES; do
                 build_container_image "${image#$TEST_IMAGE_PREFIX/}"
             done
 
         elif [ "$PROVISION_HOW" = "virtual" ]; then
             rlRun "IMAGES='$TEST_VIRTUAL_IMAGES'"
-            rlRun "SECONDARY_IMAGES='$TEST_VIRTUAL_IMAGES_SECONDARY'"
-
         else
             rlRun "IMAGES="
         fi
@@ -113,16 +107,16 @@ rlJournalStart
                 rlRun "distro=fedora-eln"
                 rlRun "package_manager=dnf5"
 
-            elif is_fedora_42 "$image"; then
-                rlRun "distro=fedora-42"
-                rlRun "package_manager=dnf5"
-
-            elif is_fedora_43 "$image"; then
-                rlRun "distro=fedora-43"
-                rlRun "package_manager=dnf5"
-
             elif is_fedora_44 "$image"; then
                 rlRun "distro=fedora-44"
+                rlRun "package_manager=dnf5"
+
+            elif is_fedora_45 "$image"; then
+                rlRun "distro=fedora-45"
+                rlRun "package_manager=dnf5"
+
+            elif is_fedora_46 "$image"; then
+                rlRun "distro=fedora-46"
                 rlRun "package_manager=dnf5"
 
             elif is_centos_stream_9 "$image"; then
@@ -234,11 +228,6 @@ rlJournalStart
 
                 rlAssertGrep "total: 1 test passed" $rlRun_LOG
             rlPhaseEnd
-        fi
-
-        # Here the basic functionality check ends for the secondary distros.
-        if [[ "$SECONDARY_IMAGES" =~ "$image" ]]; then
-            continue
         fi
 
         rlPhaseStartTest "$phase_prefix Install existing packages (CLI)"

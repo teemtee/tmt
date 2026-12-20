@@ -32,7 +32,7 @@ rlJournalStart
             phase_prefix="$(test_phase_prefix $image) [/$plan]"
 
             # No need to exercise the 'remote' plan across all supported images
-            if [ "$plan" == "remote" ] && ! is_fedora_43 "$image"; then
+            if [ "$plan" == "remote" ] && ! is_fedora_45 "$image"; then
                 continue
             fi
 

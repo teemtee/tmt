@@ -62,12 +62,12 @@ adjust+:
         /eln:
             environment+:
                 TEST_CONTAINER_IMAGES+: /eln/upstream:latest
+        /45:
+            environment+:
+                TEST_CONTAINER_IMAGES+: /45/upstream:latest
         /44:
             environment+:
                 TEST_CONTAINER_IMAGES+: /44/upstream:latest
-        /43:
-            environment+:
-                TEST_CONTAINER_IMAGES+: /43/upstream:latest
     /ubi:
         environment+:
             TEST_CONTAINER_IMAGES+: /ubi
