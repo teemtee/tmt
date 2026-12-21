@@ -351,9 +351,10 @@ class GuestContainer(tmt.Guest):
                 *additional_args,
                 '--name',
                 self.container,
-                '-v',
                 # Mount the whole plan directory in the container
-                f'{self.plan_workdir}:{self.plan_workdir}:z',
+                *tmt.utils.podman_mount(
+                    self.plan_workdir, self.plan_workdir, relabel='shared'
+                ).to_popen(),
                 '-itd',
                 '--user',
                 self.user,

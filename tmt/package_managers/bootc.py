@@ -275,10 +275,18 @@ class Bootc(PackageManager[BootcEngine]):
                 assert self.guest.parent is not None
 
                 # Mount run_workdir so scripts have access to tmt files during build.
-                # Use :Z for SELinux private label.
+                # Podman 6 added --mount to builds; older versions still use -v.
+                build_help = self.guest.execute(
+                    ShellScript(f'{self.guest.facts.sudo_prefix} podman build --help')
+                )
+                mount = tmt.utils.podman_build_mount(
+                    self.guest.run_workdir,
+                    supports_mount='--mount' in (build_help.stdout or ''),
+                )
                 build_output = self.guest.execute(
                     ShellScript(
-                        f'{self.guest.facts.sudo_prefix} podman build -v {self.guest.run_workdir}:{self.guest.run_workdir}:Z -t {image_tag} -f {containerfile_path} {self.guest.run_workdir}'  # noqa: E501
+                        f'{self.guest.facts.sudo_prefix} podman build {mount} '
+                        f'-t {image_tag} -f {containerfile_path} {self.guest.run_workdir}'
                     )
                 )
 
@@ -351,7 +359,6 @@ class Bootc(PackageManager[BootcEngine]):
         *installables: Installable,
         options: Optional[Options] = None,
     ) -> CommandOutput:
-
         options = options or Options()
         options.check_first = False
         self.engine.install(*installables, options=options)
