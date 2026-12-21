@@ -3651,15 +3651,17 @@ class GuestSsh(Guest, CommandCollector):
         if self.is_ssh_multiplexing_enabled:
             options.append(f'-S{self._ssh_master_socket_path}')
 
+        custom_options: list[str] = []
+
         for option in self.ssh_option:
             option_keyword = re.split(r'[=\s]', option.strip(), maxsplit=1)[0]
 
             if option_keyword.lower() in UNSAFE_SSH_OPTIONS:
                 tmt.utils.feeling_safe.UB_UNSAFE_SSH_OPTIONS.assert_is_allowed(self._logger)
 
-            options.append(f'-o{option}')
+            custom_options.append(f'-o{option}')
 
-        return Command(*options)
+        return Command(*custom_options, *options)
 
     @property
     def _base_ssh_command(self) -> Command:
