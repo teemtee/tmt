@@ -289,7 +289,7 @@ class PrepareShell(tmt.steps.prepare.PreparePlugin[PrepareShellData]):
             # Prepare the actual remote command
             remote_command: ShellScript
             if guest.become and not guest.facts.is_superuser:
-                remote_command = ShellScript(f'sudo -E ./{outer_wrapper_filepath.name}')
+                remote_command = tmt.utils.sudo_preserve_path(f'./{outer_wrapper_filepath.name}')
             else:
                 remote_command = ShellScript(f'./{outer_wrapper_filepath.name}')
 
