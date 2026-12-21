@@ -39,7 +39,6 @@ class DnfEngine(PackageManagerEngine):
         packages_only: bool = True,
         installed_only: bool = False,
     ) -> ShellScript:
-
         query_command = self.command + Command("repoquery")
         if repos:
             query_command += Command(
@@ -509,10 +508,9 @@ class YumEngine(DnfEngine):
 
     def _sanitize_rpm_whatprovides(self, original_installable: Installable) -> Installable:
         """
-        ``rpm -q --whatprovides`` fails when used on a NEVRA (or other combinations).
+        ``rpm -q --whatprovides`` fails when used on a NEVRA.
 
-        This is used to sanitized the nevras out of those queries and replace them with the name
-        only.
+        Replace version and architecture details with the package name only.
         """
         try:
             rpm_info = RpmVersion.from_nevra(str(original_installable))
@@ -523,14 +521,16 @@ class YumEngine(DnfEngine):
     def _construct_presence_script(
         self, *installables: Installable, what_provides: bool = True
     ) -> ShellScript:
-        if what_provides:
-            return super()._construct_presence_script(
-                *[self._sanitize_rpm_whatprovides(pkg) for pkg in installables],
-                what_provides=what_provides,
+        if not what_provides:
+            return super()._construct_presence_script(*installables, what_provides=what_provides)
+
+        return ShellScript(
+            ' && '.join(
+                f'(rpm -q --whatprovides {escaped} >&2 || rpm -q {escaped} >&2)'
+                for escaped in escape_installables(
+                    *[self._sanitize_rpm_whatprovides(pkg) for pkg in installables]
+                )
             )
-        return super()._construct_presence_script(
-            *installables,
-            what_provides=what_provides,
         )
 
     def check_presence(self, *installables: Installable) -> ShellScript:
@@ -543,7 +543,10 @@ class YumEngine(DnfEngine):
                 queries.append(f"rpm -q {escaped} >&2 || echo {escaped}")
             else:
                 # Otherwise, do the actual presence check
-                queries.append(f"rpm -q --whatprovides {escaped} >&2 || echo {escaped}")
+                queries.append(
+                    f"rpm -q --whatprovides {escaped} >&2 || "
+                    f"rpm -q {escaped} >&2 || echo {escaped}"
+                )
         return ShellScript("\n".join(queries))
 
     # TODO: get rid of those `type: ignore` below. I think it's caused by the
