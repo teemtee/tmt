@@ -145,8 +145,45 @@ CODE_BLOCK_REGEXP = re.compile(r"^\s*\.\. code-block::.*$\n", re.MULTILINE)
 #: A regular expression to cut the special, plugin-specific environment
 #: variable names into their components: step, plugin, and option names.
 PLUGIN_ENVIRONMENT_VARIABLE_NAME_PATTERN = re.compile(
-    r'TMT_PLUGIN_(?P<step>[A-Z]+)_(?P<plugin>[A-Z]+)_(?P<option>[A-Z_]+)'
+    r'TMT_PLUGIN_(?P<step>[A-Z]+)_(?P<plugin_option>[A-Z_]+)'
 )
+
+
+def parse_plugin_environment_variable_name(
+    name: str, plugin_ids: Iterable[str]
+) -> Optional[tuple[str, str, str]]:
+    """
+    Split a plugin environment variable name into step, plugin, and option.
+    """
+
+    if not (match := PLUGIN_ENVIRONMENT_VARIABLE_NAME_PATTERN.fullmatch(name)):
+        return None
+
+    plugin_option = match.group('plugin_option')
+    if '_' not in plugin_option:
+        return None
+
+    for plugin_id in sorted(plugin_ids, key=len, reverse=True):
+        prefix = f'{plugin_id.upper().replace("-", "_")}_'
+
+        if plugin_option.startswith(prefix):
+            option_name = plugin_option[len(prefix) :]
+
+            if option_name:
+                return (
+                    match.group('step').lower(),
+                    plugin_id,
+                    option_name.lower().replace('_', '-'),
+                )
+
+    plugin_name, option_name = plugin_option.split('_', 1)
+
+    return (
+        match.group('step').lower(),
+        plugin_name.lower(),
+        option_name.lower().replace('_', '-'),
+    )
+
 
 PHASE_OPTIONS = tmt.options.create_options_decorator(
     [
@@ -546,7 +583,9 @@ class PluginEnvVar:
         Plugin class according to :py:attr:`how`, or ``None``.
         """
 
-        return self.step._plugin_base_class._supported_methods.get_plugin(self.how)
+        supported_methods = getattr(self.step._plugin_base_class, '_supported_methods', None)
+
+        return supported_methods.get_plugin(self.how) if supported_methods is not None else None
 
     @functools.cached_property
     def plugin_command(self) -> click.Command:
@@ -613,12 +652,16 @@ class PluginEnvVar:
             # Skip all environment variables not matching the special
             # pattern or for different step. Neither of these groups is
             # interesting.
-            if not (match := PLUGIN_ENVIRONMENT_VARIABLE_NAME_PATTERN.match(envvar_name)):
+            supported_methods = getattr(step._plugin_base_class, '_supported_methods', None)
+            parsed_name = parse_plugin_environment_variable_name(
+                envvar_name,
+                supported_methods.iter_plugin_ids() if supported_methods is not None else (),
+            )
+
+            if parsed_name is None:
                 continue
 
-            step_name, plugin_name, option_name = tuple(
-                component.lower() for component in match.groups()
-            )
+            step_name, plugin_name, option_name = parsed_name
 
             if not is_step_name(step_name):
                 continue
@@ -632,7 +675,7 @@ class PluginEnvVar:
                 step=step,
                 # Since the environment variable names are upper-cased only,
                 # plugin and option names require a bit of character manipulation.
-                how=plugin_name.replace('_', '-'),
+                how=plugin_name,
                 key=option_name.replace('_', '-'),
             )
 
