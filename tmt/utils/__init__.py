@@ -967,6 +967,43 @@ class Command:
         return output
 
 
+def podman_mount(
+    source: RawCommandElement,
+    destination: RawCommandElement,
+    *,
+    relabel: Literal['shared', 'private'],
+) -> Command:
+    """
+    Create a colon-safe podman bind mount option.
+    """
+
+    if relabel not in ('shared', 'private'):
+        raise ValueError(f"Unsupported podman mount relabel mode: '{relabel}'.")
+
+    return Command(
+        '--mount', f'type=bind,source={source},destination={destination},relabel={relabel}'
+    )
+
+
+def podman_build_mount(source: RawCommandElement, *, supports_mount: bool) -> str:
+    """
+    Create a podman build mount argument compatible with the available podman.
+    """
+
+    if supports_mount:
+        return Command(
+            '--mount', f'type=bind,source=.,destination={source},relabel=private,rw'
+        ).to_element()
+
+    if ':' in str(source):
+        raise PrepareError(
+            "Podman builds with '--mount' require Podman 6 or newer; "
+            f"cannot mount workdir containing a colon: '{source}'."
+        )
+
+    return Command('-v', f'{source}:{source}:Z').to_element()
+
+
 _SANITIZE_NAME_PATTERN: Pattern[str] = re.compile(r'[^\w/-]+')
 _SANITIZE_NAME_PATTERN_NO_SLASH: Pattern[str] = re.compile(r'[^\w-]+')
 
