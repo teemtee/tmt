@@ -327,11 +327,11 @@ SSH_MASTER_START_TIMEOUT: int = configure_constant(
 )
 
 #: How many seconds to wait for the ``ssh`` master process to terminate
-#: after being signaled before giving up.
+#: after a termination signal has been sent to it before giving up.
 DEFAULT_SSH_MASTER_STOP_TIMEOUT: int = 3
 
 #: How many seconds to wait for the ``ssh`` master process to terminate
-#: after being signaled before giving up.
+#: after a termination signal has been sent to it before giving up.
 #: This is the effective value, combining the default and optional envvar,
 #: ``TMT_SSH_MASTER_STOP_TIMEOUT``.
 SSH_MASTER_STOP_TIMEOUT: int = configure_constant(

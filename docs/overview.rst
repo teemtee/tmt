@@ -605,7 +605,7 @@ TMT_SSH_MASTER_START_TIMEOUT
 
 TMT_SSH_MASTER_STOP_TIMEOUT
     How many seconds will tmt wait for a ``ssh`` master process to
-    terminate after being signaled.
+    terminate after a termination signal has been sent to it.
 
     .. versionadded:: 1.82
 
