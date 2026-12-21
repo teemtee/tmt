@@ -1,5 +1,6 @@
 import abc
 import copy
+import dataclasses
 import functools
 import itertools
 import signal as _signal
@@ -974,6 +975,12 @@ class ExecutePlugin(tmt.steps.Plugin[ExecuteStepDataT, None]):
 
         test = invocation.test
 
+        # Use a consistent result as the base, similar to all other execute branches
+        base_result = tmt.Result.from_test_invocation(
+            invocation=invocation,
+            result=ResultOutcome.PENDING,
+        )
+
         custom_results = []
         for partial_result_data in results:
             partial_result = tmt.Result.from_serialized(partial_result_data)
@@ -1013,20 +1020,36 @@ class ExecutePlugin(tmt.steps.Plugin[ExecuteStepDataT, None]):
             # data directories, they are all confined into its parent test's
             # directory. And the serial number correspondence in results.yaml
             # can be useful, for grouping results that belong to the same tests.
-            partial_result.serial_number = test.serial_number
+            #
+            # Only the fields below are taken from the partial result, the
+            # rest comes from the base result. Test IDs apply to all results,
+            # custom results may add their own. The web link of the test is
+            # used unless the custom result provides one.
+            #
+            # TODO: the partial result should get its own class, with just
+            # the fields a test may provide, and a way to tell which of them
+            # were not provided at all (#5402).
+            custom_result = dataclasses.replace(
+                base_result,
+                name=partial_result.name,
+                result=partial_result.result,
+                note=partial_result.note,
+                log=partial_result.log,
+                ids={**base_result.ids, **partial_result.ids},
+                subresult=partial_result.subresult,
+                web_link=partial_result.web_link or base_result.web_link,
+            )
 
-            # Enforce the correct guest info
-            partial_result.guest = ResultGuestData.from_test_invocation(invocation=invocation)
+            # For the result representing the test itself, keep the timestamps
+            # observed by tmt, other results keep the reported ones. Test checks
+            # ran once for the whole test, attach them to its result only.
+            if custom_result.name != test.name:
+                custom_result.start_time = partial_result.start_time
+                custom_result.end_time = partial_result.end_time
+                custom_result.duration = partial_result.duration
+                custom_result.check = []
 
-            # For the result representing the test itself, set the important
-            # attributes to reflect the reality.
-            if partial_result.name == test.name:
-                partial_result.start_time = invocation.stopwatch.start_time_formatted
-                partial_result.end_time = invocation.stopwatch.end_time_formatted
-                partial_result.duration = invocation.stopwatch.duration_formatted
-                partial_result.context = self.step.plan.fmf_context
-
-            custom_results.append(partial_result)
+            custom_results.append(custom_result)
 
         return custom_results
 
