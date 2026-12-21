@@ -1,0 +1,8 @@
+description: |
+  The ``ssh`` master process is now respawned when its control socket is
+  missing while the process is still running. Previously this made commands
+  talking to the guest fail with a timeout, e.g. logging into the guest via
+  ``tmt try --login`` after the ``prepare`` step. How long tmt waits for the
+  ``ssh`` master process to terminate after a termination signal has been
+  sent to it can now be tweaked via the new ``TMT_SSH_MASTER_STOP_TIMEOUT``
+  environment variable.
