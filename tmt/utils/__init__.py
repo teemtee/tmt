@@ -638,6 +638,14 @@ class ShellScript:
         return Command(DEFAULT_SHELL, '-c', self.to_element())
 
 
+def sudo_preserve_path(command: RawCommandElement) -> ShellScript:
+    """
+    Run a command through sudo while preserving the caller's ``PATH``.
+    """
+
+    return ShellScript(f'sudo -E --preserve-env=PATH {shlex.quote(str(command))}')
+
+
 class Command:
     """
     A command with its arguments.
