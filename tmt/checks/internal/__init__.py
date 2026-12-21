@@ -11,4 +11,6 @@ class InternalCheck(Check):
 
     @classmethod
     def create_internal(cls, logger: tmt.log.Logger) -> Check:
-        return cls.from_spec(_RawCheck(how=cls.how, enabled=True, result='respect'), logger)
+        return cls.from_spec(
+            _RawCheck(how=cls.default('how'), enabled=True, result='respect'), logger
+        )
