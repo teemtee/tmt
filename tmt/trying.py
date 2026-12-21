@@ -273,7 +273,10 @@ class Try(tmt.utils.Common):
                 self.debug("No fmf tree root, no tests.")
                 return
             relative_path = directory.relative_to(self.tree.root)
-            test_names = [f"^/{relative_path}"]
+            # At the root of the tree the relative path is `.`, which
+            # must not be escaped into a literal dot: select all tests.
+            prefix = "" if relative_path == Path(".") else re.escape(str(relative_path))
+            test_names = [f"^/{prefix}"]
             self.tests = self.tree.tests(names=test_names)
             if not self.tests:
                 self.warn(f"No tests found under the '{relative_path}' directory.")
