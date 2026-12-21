@@ -957,6 +957,16 @@ def _create_base_command(
     return click.command(cls=command_class, help=usage, name=name)(command)
 
 
+def plugin_environment_variable_name(owner: str, method_name: str, param_name: str) -> str:
+    """
+    Build the environment variable name for a plugin option.
+    """
+
+    return (
+        f'TMT_PLUGIN_{owner.upper()}_{method_name.upper().replace("-", "_")}_{param_name.upper()}'
+    )
+
+
 def create_method_dispatcher_command(
     methods: Sequence[Method[Any]],
     owner: str,
@@ -1027,13 +1037,7 @@ def create_method_dispatcher_command(
             assert command.name is not None  # narrow type
             assert param.name is not None  # narrow type
 
-            command_name, method_name, param_name = (
-                owner.upper(),
-                method.name.upper(),
-                param.name.upper(),
-            )
-
-            envvar = f'TMT_PLUGIN_{command_name}_{method_name}_{param_name}'
+            envvar = plugin_environment_variable_name(owner, method.name, param.name)
 
             # We do not want to overwrite existing envvar setup of the parameter,
             # we want to *add* our variable. The `envvar` attribute can be of
