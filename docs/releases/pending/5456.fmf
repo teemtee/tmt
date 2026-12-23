@@ -1,0 +1,4 @@
+description: |
+  When the ``dist-git-install-builddeps`` key is enabled, build
+  requirements produced by ``%generate_buildrequires`` in several passes
+  are now all installed. Previously only the first pass was processed.

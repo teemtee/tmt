@@ -24,6 +24,10 @@ PHASE_ORDER_PREPARE_DISTGIT_RPMBUILD = 60
 
 PREPARE_WRAPPER_FILENAME = 'tmt-prepare-wrapper.sh'
 
+#: Upper limit of ``rpmbuild -br`` runs while waiting for generated
+#: build requires to stop changing.
+MAX_BUILD_REQUIRES_ROUNDS = 10
+
 FEDORA_BUILD_REQUIRES = [Package('@buildsys-build')]
 RHEL_BUILD_REQUIRES = [
     Package('tar'),
@@ -181,6 +185,68 @@ class PrepareDistGit(tmt.steps.prepare.PreparePlugin[DistGitData]):
         self.future_requires = future_requires
         self.future_recommends = future_recommends
 
+    def _install_build_requires(
+        self,
+        *,
+        guest: 'Guest',
+        source_dir: Path,
+        spec_name: str,
+        dir_defines: list[str],
+    ) -> None:
+        """
+        Install build requires of the spec file, including generated ones
+
+        ``%generate_buildrequires`` may need already installed packages
+        to report further requirements, therefore repeat the whole
+        process until the generated requirements do not change.
+        """
+
+        previous_requires: Optional[list[str]] = None
+
+        for _ in range(MAX_BUILD_REQUIRES_ROUNDS):
+            cmd = Command("rpmbuild", "-br", "--nodeps", spec_name, *dir_defines)
+            try:
+                stdout = guest.execute(command=cmd, cwd=source_dir).stdout
+            except tmt.utils.RunError as error:
+                # manpage says rpmbuild should return '11' for `-br --nodeps`
+                # but it doesn't seem to be the case on f-39
+                if error.returncode != 11:
+                    raise tmt.utils.PrepareError(
+                        "Unexpected return code of `rpmbuild -br` call."
+                    ) from error
+                stdout = error.stdout
+            match = re.search(r'/SRPMS/(.*src.rpm)', stdout or '')
+            if match:
+                src_rpm_name = match.group(1)
+            else:
+                raise tmt.utils.PrepareError('No src.rpm file created by the `rpmbuild -br` call.')
+
+            # Plain source rpm is created if there are no generated requirements
+            generated = src_rpm_name.endswith('.buildreqs.nosrc.rpm')
+
+            if generated:
+                cmd = Command("rpm", "-qp", "--requires", f"SRPMS/{src_rpm_name}")
+                output = guest.execute(command=cmd, cwd=source_dir).stdout or ''
+                requires = sorted(output.splitlines())
+                if requires == previous_requires:
+                    return
+                previous_requires = requires
+
+            # Install build requires
+            # Create the package manager command
+            cmd, _ = guest.package_manager.engine.prepare_command()
+            # Can't set 'cwd' as the check for its existence fails for local workdir
+            cmd += Command("builddep", "-y", f"SRPMS/{src_rpm_name}")
+            guest.execute(command=cmd, cwd=Path(source_dir))
+
+            if not generated:
+                return
+
+        raise tmt.utils.PrepareError(
+            f"Generated build requires still changing after {MAX_BUILD_REQUIRES_ROUNDS} "
+            "rounds of `rpmbuild -br`."
+        )
+
     def go(
         self,
         *,
@@ -239,28 +305,12 @@ class PrepareDistGit(tmt.steps.prepare.PreparePlugin[DistGitData]):
         ]
 
         if self.get('install_builddeps'):
-            cmd = Command("rpmbuild", "-br", "--nodeps", spec_name, *dir_defines)
-            try:
-                stdout = guest.execute(command=cmd, cwd=source_dir).stdout
-            except tmt.utils.RunError as error:
-                # manpage says rpmbuild should return '11' for `-br --nodeps`
-                # but it doesn't seem to be the case on f-39
-                if error.returncode != 11:
-                    raise tmt.utils.PrepareError(
-                        "Unexpected return code of `rpmbuild -br` call."
-                    ) from error
-                stdout = error.stdout
-            match = re.search(r'/SRPMS/(.*src.rpm)', stdout or '')
-            if match:
-                src_rpm_name = match.group(1)
-            else:
-                raise tmt.utils.PrepareError('No src.rpm file created by the `rpmbuild -br` call.')
-            # Install build requires
-            # Create the package manager command
-            cmd, _ = guest.package_manager.engine.prepare_command()
-            # Can't set 'cwd' as the check for its existence fails for local workdir
-            cmd += Command("builddep", "-y", f"SRPMS/{src_rpm_name}")
-            guest.execute(command=cmd, cwd=Path(source_dir))
+            self._install_build_requires(
+                guest=guest,
+                source_dir=source_dir,
+                spec_name=spec_name,
+                dir_defines=dir_defines,
+            )
 
         # Finally run the rpm-build -bp
         cmd = Command("rpmbuild", "-bp", spec_name, "--nodeps", *dir_defines)
