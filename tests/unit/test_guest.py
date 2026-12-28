@@ -1,5 +1,6 @@
 import os
 import re
+import time
 from typing import Any, Optional, Union
 from unittest.mock import MagicMock, Mock
 
@@ -10,11 +11,14 @@ from pytest_container.container import ContainerData
 
 import tmt.utils.feeling_safe
 from tmt.guest import (
+    HARD_REBOOT_BOOT_MARK_FETCH_TIMEOUT,
     AnsibleApplicable,
     Guest,
     GuestData,
     GuestSsh,
     GuestSshData,
+    RebootMode,
+    SSHMasterProcessFailedToStartError,
     TransferOptions,
 )
 from tmt.log import Logger, VerboseLoggingFunction
@@ -27,11 +31,12 @@ from tmt.utils import (
     OnProcessEndCallback,
     OnProcessStartCallback,
     Path,
+    ProcessExitCodes,
     RunError,
     ShellScript,
 )
 from tmt.utils.environment import Environment
-from tmt.utils.wait import Waiting
+from tmt.utils.wait import Deadline, Waiting
 
 from . import TEST_CONTAINERS
 
@@ -387,3 +392,186 @@ def test_unsafe_ssh_option_case_and_separator(
 
     with pytest.raises(GeneralError, match='--feeling-safe'):
         _ = guest._ssh_options
+
+
+class RebootMockGuest(MockGuest):
+    """
+    Guest mock for testing :py:meth:`Guest.perform_reboot`.
+
+    Reports ``btime`` from an in-memory ``/proc/stat``, and records all
+    :py:meth:`execute` calls. Exceptions listed in :py:attr:`execute_errors`
+    are raised by :py:meth:`execute`, one per call, before the ``/proc/stat``
+    output is returned.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+
+        #: Value of ``btime`` the guest reports.
+        self.boot_time: str = '1000'
+
+        #: Exceptions to be raised by upcoming :py:meth:`execute` calls.
+        self.execute_errors: list[Exception] = []
+
+        #: All :py:meth:`execute` calls, as ``command`` and keyword arguments.
+        self.execute_calls: list[dict[str, Any]] = []
+
+        #: When set, every :py:meth:`execute` call fails as if the guest
+        #: were unreachable.
+        self.unreachable: bool = False
+
+        #: Delay, in seconds, applied to the next :py:meth:`execute` call.
+        self.execute_delay: float = 0.0
+
+    def execute(
+        self,
+        command: Union[Command, ShellScript],
+        cwd: Optional[Path] = None,
+        env: Optional[Environment] = None,
+        friendly_command: Optional[str] = None,
+        test_session: bool = False,
+        tty: bool = False,
+        silent: bool = False,
+        log: Optional[VerboseLoggingFunction] = None,
+        interactive: bool = False,
+        on_process_start: Optional[OnProcessStartCallback] = None,
+        on_process_end: Optional[OnProcessEndCallback] = None,
+        **kwargs: Any,
+    ) -> CommandOutput:
+        if self.execute_delay:
+            time.sleep(self.execute_delay)
+            self.execute_delay = 0.0
+
+        self.execute_calls.append({'command': command, 'kwargs': kwargs})
+
+        if self.unreachable:
+            assert isinstance(command, Command)
+            raise RunError('Connection lost', command, 255)
+
+        if self.execute_errors:
+            raise self.execute_errors.pop(0)
+
+        return CommandOutput(stdout=f'cpu  1 2 3 4 5 6 7 8\nbtime {self.boot_time}\n', stderr=None)
+
+
+def _reboot_guest(root_logger: Logger) -> RebootMockGuest:
+    return RebootMockGuest(logger=root_logger, name='foo', data=GuestData(primary_address='bar'))
+
+
+def test_perform_reboot_hard_waits_for_new_boot_mark(root_logger: Logger) -> None:
+    """Hard reboot ends only after the boot mark of the guest changes."""
+
+    guest = _reboot_guest(root_logger)
+
+    def reboot() -> None:
+        guest.boot_time = '2000'
+
+    assert guest.perform_reboot(
+        RebootMode.HARD, reboot, Waiting(deadline=Deadline.from_seconds(10), tick=0.1)
+    )
+
+    # The boot mark was read before the reboot, bounded by the hard reboot
+    # boot mark fetch timeout.
+    assert 0 < guest.execute_calls[0]['kwargs']['timeout'] <= HARD_REBOOT_BOOT_MARK_FETCH_TIMEOUT
+
+
+def test_perform_reboot_hard_detects_missing_reboot(root_logger: Logger) -> None:
+    """Hard reboot does not succeed when the guest does not reboot."""
+
+    guest = _reboot_guest(root_logger)
+
+    assert not guest.perform_reboot(
+        RebootMode.HARD, lambda: None, Waiting(deadline=Deadline.from_seconds(0.5), tick=0.1)
+    )
+
+
+def test_perform_reboot_hard_falls_back_when_boot_mark_unreadable(root_logger: Logger) -> None:
+    """Hard reboot falls back to reachability when the boot mark cannot be read."""
+
+    guest = _reboot_guest(root_logger)
+    guest.execute_errors.append(
+        RunError(
+            'Command timed out',
+            Command('cat', '/proc/stat'),
+            ProcessExitCodes.TIMEOUT,
+        )
+    )
+
+    # The "reboot" action does not change the boot mark. With the boot mark
+    # unknown, the first successful fetch means the guest is reachable again,
+    # preserving the reachability-only behavior for unresponsive guests.
+    assert guest.perform_reboot(
+        RebootMode.HARD, lambda: None, Waiting(deadline=Deadline.from_seconds(10), tick=0.1)
+    )
+
+
+def test_perform_reboot_hard_falls_back_when_master_start_fails(root_logger: Logger) -> None:
+    """Hard reboot falls back when the SSH master process fails to start."""
+
+    guest = _reboot_guest(root_logger)
+    guest.execute_errors.append(SSHMasterProcessFailedToStartError())
+
+    assert guest.perform_reboot(
+        RebootMode.HARD, lambda: None, Waiting(deadline=Deadline.from_seconds(10), tick=0.1)
+    )
+
+
+def test_perform_reboot_hard_fails_when_guest_never_returns(root_logger: Logger) -> None:
+    """Hard reboot of a guest that never returns fails after the wait."""
+
+    guest = _reboot_guest(root_logger)
+    guest.execute_errors.append(SSHMasterProcessFailedToStartError())
+    guest.unreachable = True
+
+    assert not guest.perform_reboot(
+        RebootMode.HARD, lambda: None, Waiting(deadline=Deadline.from_seconds(0.5), tick=0.1)
+    )
+
+
+def test_perform_reboot_hard_restarts_waiting_clock(root_logger: Logger) -> None:
+    """The hard reboot wait deadline is not consumed by the boot mark fetch."""
+
+    guest = _reboot_guest(root_logger)
+    guest.execute_delay = 0.6
+    guest.execute_errors.append(
+        RunError(
+            'Command timed out',
+            Command('cat', '/proc/stat'),
+            ProcessExitCodes.TIMEOUT,
+        )
+    )
+
+    # The pre-reboot fetch takes longer than the whole wait budget. Without
+    # restarting the waiting clock after the fetch, the deadline would be
+    # already spent when the reboot is triggered, and the reboot would fail
+    # even though the guest is reachable.
+    assert guest.perform_reboot(
+        RebootMode.HARD, lambda: None, Waiting(deadline=Deadline.from_seconds(0.5), tick=0.1)
+    )
+
+
+def test_perform_reboot_soft_waits_for_new_boot_mark(root_logger: Logger) -> None:
+    """Soft reboot ends only after the boot mark of the guest changes."""
+
+    guest = _reboot_guest(root_logger)
+
+    def reboot() -> None:
+        guest.boot_time = '2000'
+
+    assert guest.perform_reboot(
+        RebootMode.SOFT, reboot, Waiting(deadline=Deadline.from_seconds(10), tick=0.1)
+    )
+
+    # The soft reboot boot mark fetch is not bounded by the hard reboot
+    # timeout.
+    assert guest.execute_calls[0]['kwargs']['timeout'] is None
+
+
+def test_perform_reboot_soft_detects_missing_reboot(root_logger: Logger) -> None:
+    """Soft reboot does not succeed when the guest does not reboot."""
+
+    guest = _reboot_guest(root_logger)
+
+    assert not guest.perform_reboot(
+        RebootMode.SOFT, lambda: None, Waiting(deadline=Deadline.from_seconds(0.5), tick=0.1)
+    )
