@@ -7,6 +7,23 @@ directly in a plan.
 
 The default method is :ref:`shell </plugins/discover/shell>`.
 
+Add an ``execute`` step to each plan that uses ``discover``.
+``tmt plans ls`` uses the ``execute`` key to identify plans.
+
+To select an existing ``/install`` test, save this plan as ``smoke.fmf``
+in the metadata tree root:
+
+.. code-block:: yaml
+
+    summary: Basic smoke test
+    discover:
+        how: fmf
+        test: /install
+    execute:
+        how: tmt
+
+Run ``tmt plans ls`` to check that the plan is listed as ``/smoke``.
+
 .. _/plugins/discover/dist-git-source:
 
 dist-git-source
