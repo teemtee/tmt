@@ -1,0 +1,12 @@
+description: |
+    Hard reboot now verifies the guest actually rebooted. When the boot
+    mark of the guest can be read before the reboot is triggered, tmt
+    waits for the mark to change, i.e. for the reboot to finish, instead
+    of ending the wait as soon as the guest is reachable again. This
+    closes a window in which tmt could resume testing on a guest whose
+    reboot was still only being processed by the infrastructure, e.g.
+    an asynchronous API request. Guests whose boot mark cannot be read,
+    e.g. a frozen guest hard-rebooted by the ``watchdog`` test check,
+    keep the reachability-only wait. As a consequence, a hard reboot
+    that does not actually reboot the guest now fails with a reboot
+    timeout instead of silently continuing.

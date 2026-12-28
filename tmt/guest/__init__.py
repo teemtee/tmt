@@ -5,6 +5,7 @@ import dataclasses
 import enum
 import functools
 import hashlib
+import math
 import os
 import re
 import secrets
@@ -45,6 +46,7 @@ import tmt.steps.scripts
 import tmt.utils
 import tmt.utils.environment
 import tmt.utils.feeling_safe
+import tmt.utils.signals
 import tmt.utils.wait
 from tmt.ansible import (
     GuestAnsible,
@@ -176,6 +178,22 @@ def default_reconnect_waiting() -> Waiting:
         tick=RECONNECT_WAIT_TICK,
         tick_increase=RECONNECT_WAIT_TICK_INCREASE,
     )
+
+
+#: How long to wait, in seconds, for the boot mark of a guest before a hard
+#: reboot is triggered. The guest may be already unresponsive, e.g. when the
+#: watchdog check requests a hard reboot of a frozen guest, and the reboot
+#: must not be delayed too much by the attempt to read the mark. When the
+#: mark cannot be read, the hard reboot falls back to the reachability-only
+#: wait.
+DEFAULT_HARD_REBOOT_BOOT_MARK_FETCH_TIMEOUT: int = 30
+
+#: How long to wait, in seconds, for the boot mark of a guest before a hard
+#: reboot is triggered. This is the effective value, combining the default
+#: and optional envvar, ``TMT_HARD_REBOOT_BOOT_MARK_FETCH_TIMEOUT``.
+HARD_REBOOT_BOOT_MARK_FETCH_TIMEOUT: int = configure_constant(
+    DEFAULT_HARD_REBOOT_BOOT_MARK_FETCH_TIMEOUT, 'TMT_HARD_REBOOT_BOOT_MARK_FETCH_TIMEOUT'
+)
 
 
 #: Interval between attempts to update guest logs. This is the default
@@ -457,6 +475,15 @@ def _socket_path_hash(
 STAT_BTIME_PATTERN = re.compile(r'btime\s+(\d+)')
 
 
+def _deadline_to_timeout(deadline: Deadline) -> int:
+    """
+    Convert a deadline into the remaining number of seconds.
+    """
+
+    with deadline:
+        return max(0, math.ceil(deadline.time_left.total_seconds()))
+
+
 @container
 class TransferOptions:
     """Options for transferring files to/from the guest."""
@@ -643,9 +670,13 @@ class BootMark(abc.ABC):
 
     @classmethod
     @abc.abstractmethod
-    def fetch(cls, guest: 'Guest') -> str:
+    def fetch(cls, guest: 'Guest', deadline: Optional[Deadline] = None) -> str:
         """
         Read and return the current value of the boot mark.
+
+        :param guest: guest whose boot mark shall be read.
+        :param deadline: if set, reading the mark must finish before the
+            deadline is due.
         """
 
         raise NotImplementedError
@@ -685,9 +716,11 @@ class BootMarkSystemdSoftRebootCount(BootMark):
     """
 
     @classmethod
-    def fetch(cls, guest: 'Guest') -> str:
+    def fetch(cls, guest: 'Guest', deadline: Optional[Deadline] = None) -> str:
         stdout = guest.execute(
-            Command('systemctl', 'show', '--value', '--property', 'SoftRebootsCount'), silent=True
+            Command('systemctl', 'show', '--value', '--property', 'SoftRebootsCount'),
+            silent=True,
+            timeout=None if deadline is None else _deadline_to_timeout(deadline),
         ).stdout
 
         assert stdout
@@ -701,8 +734,11 @@ class BootMarkBootTime(BootMark):
     """
 
     @classmethod
-    def fetch(cls, guest: 'Guest') -> str:
-        stdout = guest.execute(Command("cat", "/proc/stat")).stdout
+    def fetch(cls, guest: 'Guest', deadline: Optional[Deadline] = None) -> str:
+        stdout = guest.execute(
+            Command("cat", "/proc/stat"),
+            timeout=None if deadline is None else _deadline_to_timeout(deadline),
+        ).stdout
 
         assert stdout
 
@@ -2860,7 +2896,7 @@ class Guest(
 
         :param mode: which boot mode to perform.
         :param action: a callable which will trigger the requested reboot.
-        :param waiting: deadline for the reboot.
+        :param wait: deadline for the reboot.
         :param post_trigger_action: a callable which will be invoked
             after successfully triggering the requested reboot, i.e.
             after ``action`` completes.
@@ -2869,6 +2905,16 @@ class Guest(
             the wait is not important, ``post_wait`` will be called on
             both success and failed waits.
         :returns: ``True`` if the reboot succeeded, ``False`` otherwise.
+
+        .. note::
+
+            For soft reboots, and for hard reboots when the boot mark of
+            the guest can be read before the reboot is triggered, the
+            wait verifies the guest actually rebooted by waiting for the
+            boot mark to change. For hard reboots of guests whose boot
+            mark cannot be read, e.g. a frozen guest hard-rebooted by
+            the watchdog check, the wait falls back to checking the
+            guest is reachable.
         """
 
         if mode == RebootMode.SYSTEMD_SOFT:
@@ -2883,7 +2929,39 @@ class Guest(
         else:
             raise RebootModeNotSupportedError(guest=self, mode=mode)
 
-        current_boot_mark = boot_mark.fetch(self) if mode != RebootMode.HARD else None
+        if mode == RebootMode.HARD:
+            # Best effort: fetch the boot mark before the reboot, so the wait
+            # below can verify the guest actually rebooted. The guest may be,
+            # however, already unresponsive, e.g. when the watchdog check
+            # requests a hard reboot of a frozen guest. Keep the attempt
+            # bounded: the fetch deadline limits the command itself, but
+            # starting an SSH master process against an unresponsive guest
+            # may take its time as well. When the mark cannot be read, fall
+            # back to the reachability-only wait.
+            try:
+                current_boot_mark: Optional[str] = boot_mark.fetch(
+                    self, deadline=Deadline.from_seconds(HARD_REBOOT_BOOT_MARK_FETCH_TIMEOUT)
+                )
+
+            except tmt.utils.signals.Interrupted:
+                raise
+
+            except tmt.utils.GeneralError as error:
+                self.debug(f"Failed to fetch the boot mark before the reboot: {error}")
+
+                current_boot_mark = None
+
+            # The fetch above may have taken its time, e.g. on an unresponsive
+            # guest. Do not let it consume the deadline for the reboot itself:
+            # restart the waiting clock.
+            wait = Waiting(
+                deadline=Deadline.from_seconds(wait.deadline.original_timeout.total_seconds()),
+                tick=wait.tick,
+                tick_increase=wait.tick_increase,
+            )
+
+        else:
+            current_boot_mark = boot_mark.fetch(self)
 
         self.debug(f"Triggering {mode.value} reboot with '{action}'.")
 

@@ -562,6 +562,15 @@ TMT_REBOOT_TIMEOUT
     How many seconds to wait for a connection to succeed after
     guest reboot. By default, it is 10 minutes.
 
+TMT_HARD_REBOOT_BOOT_MARK_FETCH_TIMEOUT
+    How many seconds to wait for the boot mark of the guest to be
+    read before a hard reboot is triggered. When the mark cannot be
+    read, e.g. the guest is frozen and the ``watchdog`` test check
+    requests a hard reboot, the reboot falls back to waiting for the
+    guest to become reachable. By default, it is 30 seconds.
+
+    .. versionadded:: 1.83
+
 TMT_DOWNLOAD_ATTEMPTS
     Number of attempts to download a file from a URL to guest.
     By default, 3 attempts are made.
