@@ -215,6 +215,10 @@ well. The plan will look like this:
     execute:
         how: tmt
 
+Without ``execute``, this plan won't appear in ``tmt plans ls``.
+To discover tests without running them, keep both steps in the
+plan and run ``tmt run discover``.
+
 :tmt:story:`/spec/tests`, identified by the required key ``test``,
 define attributes which are closely related to individual test
 cases such as the :tmt:story:`/spec/tests/test` script,
