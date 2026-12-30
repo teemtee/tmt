@@ -10,6 +10,9 @@
 /special:
     summary: Test special characters generated to tmt-report-results.yaml
     test: ./special.sh
+/parallel:
+    summary: Results reported in parallel should not be mixed together
+    test: ./parallel.sh
 /subresults:
     summary: Multiple calls to tmt-report-result should generate tmt subresults
     test: ./subresults.sh

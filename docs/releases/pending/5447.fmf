@@ -1,0 +1,6 @@
+description: |
+  Results reported by ``tmt-report-result`` from several processes at the
+  same time are no longer mixed together in ``tmt-report-results.yaml``.
+  Previously the file could become invalid and the whole plan failed.
+
+order: 10
