@@ -1,0 +1,8 @@
+/parallel:
+    summary: Report many results from background processes
+    result: restraint
+    test: |
+        for i in {1..100}; do
+            tmt-report-result "/result-$i" PASS &
+        done
+        wait
