@@ -3216,7 +3216,8 @@ class Guest(
         Since the caller is responsible for removing the directory, it
         is recommended to use it as a context manager, just as one would
         use :py:func:`tempfile.mkdtemp`; leaving the context will remove
-        the directory:
+        the directory. If the context is left because of an exception,
+        the directory stays on the guest, so that it can be inspected:
 
         .. code-block:: python
 
